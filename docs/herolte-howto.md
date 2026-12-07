@@ -45,7 +45,8 @@ of it may be uploaded publicly:
 3. Download those files. Put `d22ap.adt` in `research/ipsw-x/` (gitignored).
 
 **On Linux** the same image can be built locally, without a private
-repository: see [herolte-linux-howto.md](herolte-linux-howto.md).
+repository: see [herolte-linux-howto.md](herolte-linux-howto.md). Its package
+section covers Fedora, Debian/Ubuntu, Arch and openSUSE.
 
 ## 3. GPU userland (public, GitHub Actions)
 

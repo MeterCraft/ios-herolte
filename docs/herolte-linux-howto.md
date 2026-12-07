@@ -6,8 +6,9 @@ page does the same work **locally on Linux**, start to finish, and records the
 differences found on a real SM-G930F (`G930FXXU8EVG3` bootloader). No macOS and
 no private repository are needed.
 
-Everything below was run on Fedora 45 x86_64. Other distributions work with
-their own package names.
+Everything below was run on Fedora 45 x86_64. The commands use Fedora's
+package names; the same packages on Debian/Ubuntu, Arch and openSUSE are
+listed next to them.
 
 ## Why this page exists: the private-repo workflow
 
@@ -47,19 +48,84 @@ and can be downloaded from any run of the workflow.
 | --- | --- |
 | ~60 GiB free disk | 20 GiB `root.img`, its 5.9 GB gzip, the IPSW members |
 | root (sudo) | the APFS-FUSE and HFS+ loop mounts |
-| `apfs-fuse` with LZBITMAP | Fedora's 2020 package cannot decode iOS 16 volumes (reads fail with `EIO`) |
-| `hfsprogs`, `rsync`, `gzip` | root image |
+| `apfs-fuse` with LZBITMAP | the packaged `apfs-fuse` (2020) cannot decode iOS 16 volumes (reads fail with `EIO`); build it in step 2 |
+| `hfsprogs`, `rsync`, `gzip` | root image (Fedora calls it `hfsplus-tools`) |
 | `android-tools` | TWRP |
 | `gcc-aarch64-linux-gnu` | the loader |
 | `libheif` + HEVC plugin | the stock wallpapers are HEIC |
 
+Fedora (the distribution this page was tested on):
+
 ```sh
-sudo dnf install apfs-fuse hfsplus-tools android-tools gcc-aarch64-linux-gnu \
+sudo dnf install hfsplus-tools android-tools gcc-aarch64-linux-gnu \
     libheif-tools cmake gcc-c++ fuse3-devel openssl-devel bzip2-devel zlib-devel \
-    pkgconf-pkg-config rsync
+    pkgconf-pkg-config rsync python3 curl git unzip
 # RPM Fusion, for the HEVC decoder heif-convert needs:
 sudo dnf install libheif-freeworld
+# The Fedora apfs-fuse is from 2020 and cannot read iOS 16: build it in step 2.
 ```
+
+The same packages on the other distributions:
+
+| Need | Debian / Ubuntu | Arch | openSUSE |
+| --- | --- | --- | --- |
+| HFS+ tools | `hfsprogs` | `hfsprogs` (AUR) | **not packaged** |
+| adb / fastboot | `adb fastboot` | `android-tools` | `android-tools` |
+| aarch64 cross GCC | `gcc-aarch64-linux-gnu` | `aarch64-linux-gnu-gcc` | `cross-aarch64-gcc16` |
+| HEIC tools | `libheif-examples` | `libheif` | **not packaged** |
+| HEVC decoder | `libheif-plugin-libde265` | `libheif` pulls `libde265` | Packman: `libde265-0`, `libheif` |
+| CMake / C++ | `cmake g++` | `cmake gcc` | `cmake gcc-c++` |
+| fuse3 headers | `libfuse3-dev` | `fuse3` | `fuse3-devel` |
+| OpenSSL headers | `libssl-dev` | `openssl` | `openssl-3-devel` |
+| bzip2 headers | `libbz2-dev` | `bzip2` | `libbz2-devel` |
+| zlib headers | `zlib1g-dev` | `zlib` | `zlib-devel` |
+| pkg-config | `pkg-config` | `pkgconf` | `pkgconf` |
+| rsync | `rsync` | `rsync` | `rsync` |
+| GitHub CLI | `gh` | `github-cli` | `gh` |
+| apfs-fuse | **not packaged** | AUR `apfs-fuse-git` | **not packaged** |
+
+Debian / Ubuntu:
+
+```sh
+sudo apt update
+sudo apt install hfsprogs adb fastboot gcc-aarch64-linux-gnu \
+    libheif-examples libheif-plugin-libde265 cmake g++ libfuse3-dev \
+    libssl-dev libbz2-dev zlib1g-dev pkg-config rsync python3 curl git unzip
+# gh is in Debian 12+ / Ubuntu 23.04+; otherwise add GitHub's apt repo first:
+sudo apt install gh
+# apfs-fuse is not packaged: build it in step 2.
+```
+
+On Ubuntu 22.04 and older there is no `libheif-plugin-libde265`; `libheif1`
+already uses `libde265-0`, so install `libde265-0` if `heif-convert` cannot
+read a HEIC. `gh` is only in Ubuntu 23.04+ / Debian 12+; older releases need
+GitHub's apt repository (`cli.github.com`).
+
+Arch:
+
+```sh
+sudo pacman -S --needed android-tools aarch64-linux-gnu-gcc \
+    libheif cmake gcc fuse3 openssl bzip2 zlib pkgconf rsync python curl git unzip github-cli
+# hfsprogs and apfs-fuse are in the AUR:
+yay -S hfsprogs apfs-fuse-git
+```
+
+openSUSE:
+
+```sh
+sudo zypper install android-tools cross-aarch64-gcc16 \
+    libheif1 cmake gcc-c++ fuse3-devel openssl-3-devel \
+    libbz2-devel zlib-devel pkgconf rsync python3 curl git unzip gh
+# HEVC decode and heif-convert are patent-encumbered and not in OSS:
+# add Packman for libde265-0/libheif, or skip the wallpaper with wallpaper.off.
+# apfs-fuse and hfsprogs are not packaged: build apfs-fuse in step 2;
+# for the HFS+ image use a Fedora/Debian container (mkfs.hfsplus, fsck.hfsplus).
+```
+
+Tumbleweed ships `cross-aarch64-gcc16`; Leap 15.6 has `cross-aarch64-gcc12`.
+OSS's `hfsfuse` and `hfsutils` are read-only/classic-HFS and cannot create the
+journaled HFSX image, so the HFS+ step really does need `hfsprogs` from a
+container or a source build.
 
 ## 1. Kernel
 
@@ -314,7 +380,7 @@ Wi-Fi joins `network.txt` about a minute after the home screen.
 | --- | --- | --- |
 | **Run workflow** button missing for `xnu`/`mesa-ios` | `workflow_dispatch` only appears on the default branch | set `herolte` as the fork's default branch, or push under `gpu/` |
 | `ios-root` workflow refuses to run | it exits on public repositories | build locally (this page) or use a private repo |
-| staging: thousands of `Input/output error (5)` | Fedora's `apfs-fuse` 2020 cannot decode LZBITMAP | build upstream `apfs-fuse` (step 2) |
+| staging: thousands of `Input/output error (5)` | the 2020 `apfs-fuse` package cannot decode LZBITMAP | build upstream `apfs-fuse` (step 2) |
 | staging says `destination must be a mounted HFSX volume` | Linux `findmnt` reports `hfsplus`, macOS `hfs` | portable script accepts both |
 | `rsync: extended attributes: Operation not supported` | Linux HFS+ driver has no xattrs | omit `rsync -X` on Linux |
 | `refusing to overwrite …/root.img` | a previous build left a root-owned image | `sudo rm work/root.img`, rerun |
@@ -323,7 +389,7 @@ Wi-Fi joins `network.txt` about a minute after the home screen.
 | phone dies or USB stalls during the write | low battery, screen off | charge to ≥30% first; rerun the same command, it resumes from `--state` |
 | boot line's last option missing in `payload.bin` | 614-char line, 607-byte field | drop `sweetsample=-`; `mkpayload.py` now warns |
 | `Volume header needs minor repair` after `fsck -y` | hfsprogs journal replay | ignore; the volume mounts |
-| `heif-convert: No decoding plugin for HEVC` | Fedora splits HEVC out | `libheif-freeworld` from RPM Fusion |
+| `heif-convert: No decoding plugin for HEVC` | the distribution splits HEVC out | Fedora: `libheif-freeworld` (RPM Fusion); Debian/Ubuntu: `libheif-plugin-libde265`; Arch: `libde265`; openSUSE: Packman `libde265-0` |
 | wallpaper stays HEIC / black wallpaper | old `heif-convert` call used a `.tmp` suffix | use the fixed `tools/herolte-wallpaper-png.sh` |
 | Wi-Fi never joins | firmware path differs by build | use SYSTEM's `/vendor/etc/wifi` (step 8) |
 | `d22ap.adt` missing | it is gitignored, not in the clone | extract it from the IPSW (step 3) |
