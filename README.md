@@ -13,6 +13,10 @@ is no Metal.
 the Wi-Fi firmware are not in this repository: you build the iOS root from
 Apple's IPSW in a private repository and take the firmware from your own phone.
 
+**No macOS or private repository?** [docs/herolte-linux-howto.md](docs/herolte-linux-howto.md)
+builds the same iOS root locally on Linux, start to finish, with the fixes the
+local build needs (upstream `apfs-fuse`, the 607-byte boot line, TWRP's `dd`).
+
 | Area | State |
 | --- | --- |
 | Boot | Samsung S-Boot loads our loader from BOOT (`shim/herolte/`), which starts XNU |
