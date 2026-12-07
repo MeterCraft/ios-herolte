@@ -377,6 +377,14 @@ For the stock wallpaper, `heif-convert -q 100` the Clownfish
 `Background.HEIC`, pad it with `tools/herolte-png-pad8.py`, and pass it as
 `wallpaper.png`; the drop zone's picture overrides iOS's HEIC at runtime.
 
+Apps: append `app=Foo.ipa` (or `app=Foo.app`, a folder) to the same command.
+The next boot moves it to `/Applications`; the icon lands on the **last**
+home-screen page or in the App Library. That boot rewrites the whole package
+and rebuilds the LaunchServices database, so it takes longer than usual —
+leave it alone, because a reboot restarts the rebuild. If the icon is still
+missing after a clean boot, `herolte-log-pull.py` shows whether the drop
+installed and whether `hero-run` moved the app.
+
 ## 9. First boot and log
 
 ```sh

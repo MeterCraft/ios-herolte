@@ -171,13 +171,27 @@ python3 tools/herolte-drop.py adb \
 
 Apps: add `app=Foo.ipa` (or `app=Foo.app`, a folder) to the same command.
 On the next boot hero-run moves each app to `/Applications` and registers
-it; its icon shows on the home screen. Only apps that are **not
-encrypted** run here: open-source apps and your own builds (an `.ipa`
-exported from Xcode, the IPAs open-source projects publish). App Store
-downloads are encrypted with FairPlay, which needs Apple's hardware keys and
-servers; `herolte-drop.py` refuses them, as it refuses binaries without
-plain arm64 code (arm64e only). The App Store app itself cannot sign in or
-install anything on this port. The package holds 128 MiB in all.
+it with LaunchServices. Only apps that are **not encrypted** run here:
+open-source apps and your own builds (an `.ipa` exported from Xcode, the
+IPAs open-source projects publish). App Store downloads are encrypted with
+FairPlay, which needs Apple's hardware keys and servers; `herolte-drop.py`
+refuses them, as it refuses binaries without plain arm64 code (arm64e only).
+The App Store app itself cannot sign in or install anything on this port.
+The package holds 128 MiB in all.
+
+> **!! The new icon is not on the first page.** iOS puts it on the last
+> home-screen page (or in the App Library). Check Settings → General →
+> iPhone Storage too: if the app is listed there, it is installed and only
+> SpringBoard has not shown the icon yet.
+>
+> **The first boot after a drop is slow on purpose:** the kernel rewrites the
+> whole package (GPU, Wi-Fi, wallpaper, app), then `hero-run` rebuilds the
+> LaunchServices database so the new app is registered. Leave the phone alone
+> until the icon appears; **rebooting during the rebuild restarts it** and
+> leaves the app without an icon for that boot. The next boot skips the
+> package rewrite. If the icon is still missing after a clean, untouched boot,
+> pull the log (step 7) and look for `HEROLTE DROP` and `hero-run: app
+> Foo.app`.
 
 `lib/libheroeagl.dylib` is **`libhakiosgl.dylib`** of the artifact: with
 `herogl=1` the kernel puts HakiOS's EAGL bridge into backboardd under that
