@@ -2,11 +2,11 @@
 
 **Apple's iOS 16 running on a Redmi Note 10 Pro.**
 
-> **Samsung Galaxy S7 (`herolte`) port:** the [`herolte` branch](https://github.com/MeterCraft/ios-a5xelte/tree/herolte)
+> **Samsung Galaxy S7 (`herolte`) port:** the [`herolte` branch](https://github.com/MeterCraft/ios-herolte/tree/herolte)
 > of this fork runs iOS 16.7.16 on the SM-G930F (Exynos 8890) with GPU
 > acceleration, Wi-Fi, Bluetooth, audio and the front camera. It can be built
 > entirely on Linux, without macOS or a private repository:
-> [docs/herolte-linux-howto.md](https://github.com/MeterCraft/ios-a5xelte/blob/herolte/docs/herolte-linux-howto.md).
+> [docs/herolte-linux-howto.md](https://github.com/MeterCraft/ios-herolte/blob/herolte/docs/herolte-linux-howto.md).
 > The guide lists the packages for Fedora, Debian/Ubuntu, Arch and openSUSE.
 
 This project ports Apple's open-source XNU kernel (xnu-8796, the iOS 16 generation) to the Xiaomi Redmi Note 10 Pro (`sweet`, Qualcomm SM7150 / Snapdragon 732G). On top of it runs the **unmodified iOS 16.7.16 (20H392) userland of the iPhone X**: launchd, the system daemons, backboardd, SpringBoard and the stock apps.
