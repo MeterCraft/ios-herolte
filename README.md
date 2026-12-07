@@ -1,5 +1,43 @@
 # iOS 16 on the Samsung Galaxy S7 (SM-G930F, Exynos 8890) — `herolte` branch
 
+> **!! IMPORTANT — read these first**
+>
+> 1. **[docs/herolte-howto.md](docs/herolte-howto.md)** — the actual install
+>    guide. **It erases all of USERDATA** and replaces the BOOT partition.
+> 2. **[docs/herolte-linux-howto.md](docs/herolte-linux-howto.md)** — build the
+>    whole thing locally on Linux, with no macOS and no private repository.
+>    Package lists for **Fedora, Debian/Ubuntu, Arch and openSUSE**.
+> 3. **[HEROLTE_PROGRESS.md](HEROLTE_PROGRESS.md)** — device evidence, boot
+>    logs and measured numbers (Spanish).
+>
+> **!! Never publish Apple's files:** the iOS root image, `d22ap.adt`, `fw.bin`,
+> `nvram.txt` and `network.txt` stay out of git. Build the root from your own
+> IPSW and copy the firmware from your own phone.
+>
+> **!! Start iOS from TWRP** (Reboot → System). Rebooting from inside iOS can
+> leave the touch panel without power.
+
+## What this fork adds over [wardevsa/ios-a5xelte](https://github.com/wardevsa/ios-a5xelte)
+
+This fork is based on the upstream `herolte` branch. On top of it:
+
+- **A complete Linux build path** — `docs/herolte-linux-howto.md` plus
+  `tools/herolte-linux-build-root.sh`: upstream `apfs-fuse`, the 607-byte boot
+  line, the HFSX image and the TWRP flashing loop, start to finish.
+- **Per-distribution package lists** — `dnf`, `apt`, `pacman` and `zypper`,
+  including the `libheif`/HEVC split and the AUR-only packages.
+- **Portable tools** — the staging script now runs on Linux as well as macOS
+  (`stat`, `rsync -X`, `findmnt`), and `mkpayload.py` warns when `payload-gpu.bin`
+  is missing from the drop zone.
+- **TWRP-safe flashing** — `conv=fsync` is gone from the `dd` calls in
+  `tools/herolte-flash-root.py` and `tools/herolte-drop.py`; TWRP's `dd` does not
+  support it.
+- **Measured evidence** — first Linux-built boot, boot log with no panics, and
+  Wi-Fi throughput (11.7 Mbit/s over LAN), recorded in `HEROLTE_PROGRESS.md`.
+
+The upstream repository has issues disabled; fixes and questions can go through
+a pull request or this fork's issues.
+
 **Status, 2026-11-15:** Apple's XNU kernel boots on a flat Galaxy S7 and runs the
 unmodified **iPhone X iOS 16.7.16 userland** to the home screen with **GPU
 acceleration**, **Wi-Fi**, **Bluetooth**, **sound** and the **front camera**:

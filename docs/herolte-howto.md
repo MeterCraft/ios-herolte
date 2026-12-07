@@ -1,5 +1,17 @@
 # Trying iOS 16 on the Galaxy S7 (SM-G930F)
 
+> **!! IMPORTANT**
+>
+> - **This erases USERDATA** (all Android data) and **replaces the BOOT
+>   partition**. Back up everything you care about first.
+> - **Start iOS from TWRP** (Reboot → System), never by rebooting from inside
+>   iOS: the touch panel otherwise has no power.
+> - Apple's iOS root, the Wi-Fi firmware and `d22ap.adt` are **not** in this
+>   repository. You build the root from your own IPSW and copy the firmware from
+>   your own phone. Do not upload them.
+> - No macOS? Use [herolte-linux-howto.md](herolte-linux-howto.md) to build the
+>   same image locally on Linux.
+
 Experimental. This **erases USERDATA** (all Android data) and replaces the
 BOOT partition. You need a flat **SM-G930F (Exynos 8890)**, an unlocked
 bootloader (OEM unlock), **TWRP** and `adb` on a PC. Other S7 variants

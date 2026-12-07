@@ -1,5 +1,19 @@
 # Building the whole `herolte` port on Linux
 
+> **!! IMPORTANT**
+>
+> - This page stages **Apple's iOS userland**. `root.img.gz.part*`,
+>   `d22ap.adt`, `fw.bin`, `nvram.txt` and `network.txt` are per-device or
+>   Apple's and must **never** be committed or uploaded.
+> - You need **~60 GiB free disk** and **root** for the APFS-FUSE and HFS+ loop
+>   mounts.
+> - The packaged `apfs-fuse` from 2020 **cannot read iOS 16 volumes**; build
+>   upstream `apfs-fuse` in step 2 or the staging step fails with `EIO`.
+> - **Fedora** is what this page was tested on; `apt`, `pacman` and `zypper`
+>   equivalents are in the table below.
+> - Installing the result **erases USERDATA**. Read
+>   [docs/herolte-howto.md](herolte-howto.md) before flashing.
+
 `docs/herolte-howto.md` is the authoritative guide. Step 2 there builds the
 iOS root in a **private** repository with the macOS `ios-root` workflow. This
 page does the same work **locally on Linux**, start to finish, and records the
