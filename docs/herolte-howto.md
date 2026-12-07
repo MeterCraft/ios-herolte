@@ -184,6 +184,14 @@ The package holds 128 MiB in all.
 > iPhone Storage too: if the app is listed there, it is installed and only
 > SpringBoard has not shown the icon yet.
 >
+> **If the icon is still missing after that first boot, boot once more and
+> leave it alone again.** `hero-run` moves the app to `/Applications` before
+> `lsd` starts, but on this Docker-free setup `LSRegisterURL` sometimes still
+> returns `-1` on the install boot; the log then says `not registered now;
+> the next boot makes LaunchServices' database anew`, and it removes the
+> stale `.csstore` so the second boot builds a database that contains the
+> app. That second boot is the slow one; do not interrupt it.
+>
 > **The first boot after a drop is slow on purpose:** the kernel rewrites the
 > whole package (GPU, Wi-Fi, wallpaper, app), then `hero-run` rebuilds the
 > LaunchServices database so the new app is registered. Leave the phone alone
@@ -192,6 +200,24 @@ The package holds 128 MiB in all.
 > package rewrite. If the icon is still missing after a clean, untouched boot,
 > pull the log (step 7) and look for `HEROLTE DROP` and `hero-run: app
 > Foo.app`.
+
+### Test media: music and photos
+
+`media/` holds three freely licensed tracks (AAC) and four photos (JPEG) for
+testing the speaker and the display. The reliable path is **Safari over the
+LAN**, because Music and Photos keep their own library databases and do not
+import loose files:
+
+```sh
+./tools/serve-test-media.sh
+# open the printed http://<PC-IP>:8080/ in Safari on the S7
+```
+
+The page has an `<audio>` player per track and the photos, so it exercises the
+same speaker and GPU/display paths. The files can also stay on the phone:
+`work/drop-setup.sh` includes `work/media/` when it is symlinked to
+`repo/media/` (the default here), and they land in
+`/private/var/herolte/media/`.
 
 `lib/libheroeagl.dylib` is **`libhakiosgl.dylib`** of the artifact: with
 `herogl=1` the kernel puts HakiOS's EAGL bridge into backboardd under that

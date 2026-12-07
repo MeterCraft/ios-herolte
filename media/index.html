@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>herolte test media</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0 auto; max-width: 900px; padding: 20px; background: #111; color: #eee;
+         font: 17px/1.45 -apple-system, system-ui, sans-serif; }
+  h1 { font-size: 1.5em; margin: 0 0 .2em; }
+  h2 { font-size: 1.1em; margin: 1.6em 0 .5em; color: #9fd; }
+  p { color: #aaa; }
+  audio { width: 100%; margin: 8px 0 14px; }
+  .track { padding: 10px 12px; background: #1b1b1b; border-radius: 10px; margin: 10px 0; }
+  .track b { display: block; }
+  .track small { color: #888; }
+  .grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+  .grid img { width: 100%; height: auto; border-radius: 10px; display: block; }
+  @media (min-width: 700px) { .grid { grid-template-columns: 1fr 1fr; } }
+  a { color: #8cf; }
+</style>
+<h1>herolte test media</h1>
+<p>Speaker and display test for the Galaxy S7 iOS port. Served from the PC over
+Wi-Fi; nothing here is Apple's.</p>
+
+<h2>Music</h2>
+<div class="track">
+  <b>True Feelings</b><small>Radio Hummingbird · 15 s · CC0</small>
+  <audio controls preload="metadata" src="music/01-true-feelings.m4a"></audio>
+</div>
+<div class="track">
+  <b>Joyeux Anniversaire</b><small>Comme Jospin · 30 s · CC0</small>
+  <audio controls preload="metadata" src="music/02-joyeux-anniversaire.m4a"></audio>
+</div>
+<div class="track">
+  <b>Gran Vals</b><small>Francisco Tárrega / Joni Ikäläinen · 3:02 · public domain</small>
+  <audio controls preload="metadata" src="music/03-gran-vals.m4a"></audio>
+</div>
+
+<h2>Photos</h2>
+<div class="grid">
+  <a href="photos/01-canoe.jpg"><img src="photos/01-canoe.jpg" alt="canoe at sunset" loading="lazy"></a>
+  <a href="photos/02-mountain.jpg"><img src="photos/02-mountain.jpg" alt="mountain lake" loading="lazy"></a>
+  <a href="photos/03-beach.jpg"><img src="photos/03-beach.jpg" alt="beach and cliffs" loading="lazy"></a>
+  <a href="photos/04-woman-portrait.jpg"><img src="photos/04-woman-portrait.jpg" alt="portrait at sunset" loading="lazy"></a>
+</div>
+<p><a href="README.md">Licenses and sources</a></p>
+</html>

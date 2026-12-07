@@ -383,7 +383,16 @@ home-screen page or in the App Library. That boot rewrites the whole package
 and rebuilds the LaunchServices database, so it takes longer than usual —
 leave it alone, because a reboot restarts the rebuild. If the icon is still
 missing after a clean boot, `herolte-log-pull.py` shows whether the drop
-installed and whether `hero-run` moved the app.
+installed and whether `hero-run` moved the app. On this setup
+`LSRegisterURL` can still return `-1` on the install boot even though the
+`put in /Applications` line is there; the log then schedules a database
+rebuild for the **next** boot. Boot once more, leave it alone, and the icon
+appears.
+
+Test media: `media/` has three CC0/public-domain tracks and four photos.
+`tools/serve-test-media.sh` serves them to Safari over the LAN (the reliable
+way to test the speaker and display); the same files can go into the drop as
+`media/music/...=media/music/...` and land in `/private/var/herolte/media/`.
 
 ## 9. First boot and log
 
