@@ -8,7 +8,7 @@
 >    whole thing locally on Linux, with no macOS and no private repository.
 >    Package lists for **Fedora, Debian/Ubuntu, Arch and openSUSE**.
 > 3. **[HEROLTE_PROGRESS.md](HEROLTE_PROGRESS.md)** — device evidence, boot
->    logs and measured numbers (Spanish).
+>    logs and measured numbers.
 >
 > **!! Never publish Apple's files:** the iOS root image, `d22ap.adt`, `fw.bin`,
 > `nvram.txt` and `network.txt` stay out of git. Build the root from your own
@@ -84,7 +84,7 @@ voltages, the apps in the root image, moving `BTAudioHALPlugin` away (it kept
 asking the absent bluetoothd; idle CPU fell from over 300% to under 25% of 800%,
 found by [syncmodz/ios-s9](https://github.com/syncmodz/ios-s9)), and the lower
 resolution. Boot arguments and how to build the ADT: `tools/mkadt_herolte.py --iphone8`
-and [HEROLTE_PROGRESS.md](HEROLTE_PROGRESS.md) (Spanish).
+and [HEROLTE_PROGRESS.md](HEROLTE_PROGRESS.md).
 
 How to try it: [docs/herolte-howto.md](docs/herolte-howto.md) (erases USERDATA;
 Apple's software is not in this repository). The S7 kernel patches are
