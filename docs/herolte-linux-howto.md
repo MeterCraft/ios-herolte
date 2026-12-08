@@ -393,6 +393,30 @@ Test media: `media/` has three CC0/public-domain tracks and four photos.
 `tools/serve-test-media.sh` serves them to Safari over the LAN (the reliable
 way to test the speaker and display); the same files can go into the drop as
 `media/music/...=media/music/...` and land in `/private/var/herolte/media/`.
+The tracks are 48 kHz AAC-LC with `+faststart` and an MP3 fallback, plus a
+5 s PCM WAV tone; the photos are baseline JPEGs with 700 px thumbnails. The
+server answers HTTP `Range` (206), which iOS Safari requires before it opens
+an `<audio>` element. Do not replace it with `python3 -m http.server`.
+
+### One-flash ZIP and on-device installer
+
+With the same inputs, a single TWRP ZIP can flash and verify root, BOOT and
+drop zone, then reboot:
+
+```sh
+mkdir -p work/artifacts/installer   # hero-installer + hero-autorun from mesa-ios
+python3 repo/tools/build-twrp-zip.py \
+  --root-parts work/root.img.gz.part00 work/root.img.gz.part01 \
+               work/root.img.gz.part02 work/root.img.gz.part03 \
+  --boot work/xnu-boot.img \
+  --installer work/artifacts/installer \
+  --out work/herolte-twrp.zip
+```
+
+The ZIP also carries the on-device IPA installer: after iOS boots, Safari at
+`http://127.0.0.1:8081/` uploads an `.ipa` and installs it into
+`/Applications`, with no PC involved. It accepts plain arm64, non-FairPlay
+apps only; App Store IPAs are encrypted and cannot run.
 
 ## 9. First boot and log
 

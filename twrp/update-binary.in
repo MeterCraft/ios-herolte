@@ -1,0 +1,163 @@
+#!/sbin/sh
+#
+# HEROLTE iOS-on-S7 installer for TWRP.
+#
+# Writes, in this order, and verifies every write by reading it back:
+#   1. the 20 GiB iOS root image to USERDATA (raw, from the gzip parts),
+#   2. the XNU BOOT image to BOOT,
+#   3. the drop-zone package (GPU, audio, Wi-Fi, media, installer) to the
+#      last 128 MiB of USERDATA.
+# Then it reboots into the system, which is also the required way to start
+# iOS (the touch panel has no power after an iOS-internal reboot).
+#
+# Everything this script needs is in the ZIP.  No other partition is touched:
+# EFS, RECOVERY, the bootloader and the rest stay as they are.
+#
+# Placeholders in @NAME@ are filled in by tools/build-twrp-zip.py.
+
+set -e
+
+OUTFD="$2"
+ZIP="$3"
+
+VERSION="@VERSION@"
+ROOT_SIZE=@ROOT_SIZE@
+ROOT_SHA256=@ROOT_SHA256@
+BOOT_SIZE=@BOOT_SIZE@
+BOOT_SHA256=@BOOT_SHA256@
+DROP_SIZE=@DROP_SIZE@
+DROP_SHA256=@DROP_SHA256@
+
+BLOCK=4096
+DROP_BLOCKS=$((128 * 1024 * 1024 / BLOCK))
+LOG_BLOCKS=$((1 + 4 * 1024 * 1024 / BLOCK))
+PARTS="root.img.gz.part00 root.img.gz.part01 root.img.gz.part02 root.img.gz.part03"
+
+export PATH=/sbin:/system/bin:/system/xbin:$PATH
+set -o pipefail 2>/dev/null || true
+
+ui_print() {
+    echo "ui_print $*" >&"$OUTFD" 2>/dev/null || true
+    echo "ui_print" >&"$OUTFD" 2>/dev/null || true
+    echo "HEROLTE: $*" >>/tmp/recovery.log 2>/dev/null || true
+}
+
+fail() {
+    ui_print "FAILED: $*"
+    ui_print "Nothing was rebooted; the phone stays in TWRP."
+    echo "HEROLTE: FAILED: $*" >>/tmp/recovery.log 2>/dev/null || true
+    exit 1
+}
+
+sha_of_file() {
+    sha256sum "$1" | awk '{print $1}'
+}
+
+sha_of_stream() {
+    sha256sum | awk '{print $1}'
+}
+
+unzip_part() {
+    unzip -p "$ZIP" "payload/$1"
+}
+
+# 1. Sanity: the right phone, the right partitions, the right ZIP.
+[ -n "$ZIP" ] && [ -f "$ZIP" ] || fail "the ZIP path is not known (TWRP passed '$ZIP')"
+[ -d /dev/block/platform/155a0000.ufs/by-name ] || fail "this is not an Exynos 8890 Galaxy S7 (no 155a0000.ufs by-name)"
+USERDATA=/dev/block/platform/155a0000.ufs/by-name/USERDATA
+BOOT=/dev/block/platform/155a0000.ufs/by-name/BOOT
+[ -b "$USERDATA" ] || fail "USERDATA block device not found"
+[ -b "$BOOT" ] || fail "BOOT block device not found"
+
+DEVICE=$(getprop ro.product.device 2>/dev/null || true)
+[ -z "$DEVICE" ] || [ "$DEVICE" = "herolte" ] || fail "this ZIP is for herolte, the phone says '$DEVICE'"
+
+USERDATA_SIZE=$(blockdev --getsize64 "$USERDATA") || fail "cannot read the USERDATA size"
+[ "$USERDATA_SIZE" -ge $((24 * 1024 * 1024 * 1024)) ] || fail "USERDATA is only $USERDATA_SIZE bytes; expected about 25 GiB"
+[ "$(blockdev --getsize64 "$BOOT")" = "41943040" ] || fail "BOOT is not the expected 40 MiB partition"
+
+ui_print "HEROLTE $VERSION for $DEVICE (USERDATA $((USERDATA_SIZE / 1024 / 1024)) MiB)"
+
+# 2. USERDATA is about to be overwritten.  If /data is mounted only to read
+# this ZIP (the usual /sdcard case), remount it read-only and drop caches so
+# the kernel cannot write ext4 metadata over the new image.  A ZIP on an
+# external SD card or USB OTG lets the script unmount /data completely.
+grep -q ' /data ' /proc/mounts && DATA_MOUNTED=1 || DATA_MOUNTED=0
+case "$ZIP" in
+    /data/*|/sdcard/*|/storage/*) ZIP_ON_DATA=1 ;;
+    *) ZIP_ON_DATA=0 ;;
+esac
+if [ "$DATA_MOUNTED" = "1" ]; then
+    sync
+    if [ "$ZIP_ON_DATA" = "1" ]; then
+        ui_print "ZIP is on internal storage; remounting /data read-only"
+        mount -o remount,ro /data >/dev/null 2>&1 || \
+            fail "cannot remount /data read-only. Copy the ZIP to an external SD card or USB OTG and flash it from there."
+        echo 3 >/proc/sys/vm/drop_caches 2>/dev/null || true
+    else
+        ui_print "Unmounting /data"
+        umount /data >/dev/null 2>&1 || fail "cannot unmount /data; unmount it in Mount and retry"
+    fi
+fi
+
+# 3. Read the central directory first: every payload member must be present.
+ui_print "Checking the package..."
+for p in $PARTS; do
+    unzip -l "$ZIP" "payload/$p" 2>/dev/null | grep -q "payload/$p" || fail "payload/$p is missing from the ZIP"
+done
+for f in boot.img drop.bin; do
+    unzip -l "$ZIP" "payload/$f" 2>/dev/null | grep -q "payload/$f" || fail "payload/$f is missing from the ZIP"
+done
+
+# 4. Validate the gzip stream (CRC of every part, no temporary copy: /tmp is
+# a ramdisk far smaller than the image).
+ui_print "Checking the root image stream (gzip CRC)..."
+for p in $PARTS; do
+    unzip_part "$p"
+done | gzip -t || fail "the root image stream is damaged (gzip CRC); the ZIP is incomplete"
+
+# 5. Write the root image.  gzip -dc checks the CRC again as it goes.
+ui_print "Writing the 20 GiB iOS root to USERDATA (this takes a while)..."
+for p in $PARTS; do
+    unzip_part "$p"
+done | gzip -dc | dd of="$USERDATA" bs=1048576 2>/dev/null || fail "writing USERDATA failed"
+sync
+
+ui_print "Verifying the root image by reading it back (several minutes)..."
+GOT_ROOT=$(dd if="$USERDATA" bs=1048576 count=$((ROOT_SIZE / 1048576 + 1)) 2>/dev/null | head -c "$ROOT_SIZE" | sha_of_stream)
+[ "$GOT_ROOT" = "$ROOT_SHA256" ] || fail "USERDATA readback mismatch: $GOT_ROOT"
+ui_print "Root image verified."
+
+# 6. BOOT.
+ui_print "Writing BOOT..."
+unzip_part "boot.img" >/tmp/herolte-boot.img || fail "cannot extract payload/boot.img"
+[ "$(stat -c %s /tmp/herolte-boot.img)" = "$BOOT_SIZE" ] || fail "boot.img has the wrong size"
+[ "$(sha_of_file /tmp/herolte-boot.img)" = "$BOOT_SHA256" ] || fail "boot.img checksum mismatch"
+dd if=/tmp/herolte-boot.img of="$BOOT" bs=1048576 2>/dev/null || fail "writing BOOT failed"
+sync
+GOT_BOOT=$(dd if="$BOOT" bs=1048576 count=$((BOOT_SIZE / 1048576 + 1)) 2>/dev/null | head -c "$BOOT_SIZE" | sha_of_stream)
+[ "$GOT_BOOT" = "$BOOT_SHA256" ] || fail "BOOT readback mismatch: $GOT_BOOT"
+rm -f /tmp/herolte-boot.img
+ui_print "BOOT verified."
+
+# 7. Drop-zone package: the 128 MiB below the 4 MiB kernel log, at the end
+# of USERDATA.  The kernel derives the same offset from the partition size.
+[ "$DROP_SIZE" -le $((DROP_BLOCKS * BLOCK - BLOCK)) ] || fail "drop package is too large"
+FIRST=$((USERDATA_SIZE / BLOCK - LOG_BLOCKS - DROP_BLOCKS))
+[ "$FIRST" -gt $((ROOT_SIZE / BLOCK)) ] || fail "USERDATA geometry is unexpected (drop zone overlaps the root)"
+ui_print "Writing the drop-zone package at block $FIRST..."
+unzip_part "drop.bin" >/tmp/herolte-drop.bin || fail "cannot extract payload/drop.bin"
+[ "$(stat -c %s /tmp/herolte-drop.bin)" = "$DROP_SIZE" ] || fail "drop.bin has the wrong size"
+[ "$(sha_of_file /tmp/herolte-drop.bin)" = "$DROP_SHA256" ] || fail "drop.bin checksum mismatch"
+dd if=/tmp/herolte-drop.bin of="$USERDATA" bs=4096 seek="$FIRST" 2>/dev/null || fail "writing the drop zone failed"
+sync
+GOT_DROP=$(dd if="$USERDATA" bs=4096 skip="$FIRST" count=$((DROP_SIZE / BLOCK)) 2>/dev/null | sha_of_stream)
+[ "$GOT_DROP" = "$DROP_SHA256" ] || fail "drop-zone readback mismatch: $GOT_DROP"
+rm -f /tmp/herolte-drop.bin
+ui_print "Drop zone verified ($((DROP_SIZE / 1024)) KiB)."
+
+ui_print "All three writes verified."
+ui_print "Rebooting into iOS. The first boot takes several minutes; leave it alone."
+sync
+sleep 2
+reboot

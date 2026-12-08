@@ -803,3 +803,62 @@ local copy in `C:\Users\amanc\herolte\ref`, outside the repo):
 
 - **iSH and test media on the S7 (2026-12-07, `herolte`, iPhone X 16.7.16, Linux root):** `iSH.ipa` (4.2 MB, plain arm64, Alpine) was packed with `herolte-drop.py app=`; package 1796644844 (139 entries, 29,622,344 B) was written and verified on the phone. On boot, the log (`work/logs/boot2.txt`) shows `HEROLTE DROP: package 1796644844: 139 entries written, 0 failed` and `hero-run: app iSH.app: put in /Applications`; but **`LSRegisterURL` returned -1 and `registerApplication` 0** on that boot and `hero-run` removed `lsdb3.gone` so that **the next boot** rebuilds the LaunchServices database. That is: the app is installed even though the icon has not appeared yet; one more clean boot is needed, and it must not be interrupted. The icon lands on the last page or in the App Library; Settings → General → Storage is the reliable check.
 - **Test media:** `repo/media/` has three AAC 44.1 kHz stereo tracks (CC0/public domain, transcoded from Wikimedia Commons Ogg files) and four JPEG photos (Unsplash through Lorem Picsum), with `index.html` and licences in `media/README.md`. `tools/serve-test-media.sh` serves them over the LAN to Safari (the reliable way to test the speaker and the display, because Music and Photos do not import loose files). They also go in the drop: package **1796646896**, **34,136,064 B**, written and verified, and they stay in `/private/var/herolte/media/`. They were not copied into DCIM or into `Music.app`'s database; those databases (`Photos.sqlite`, `MediaLibrary.sqlite`) are iOS-specific and do not import by themselves.
+
+## 2026-12-08: media fixes, on-device installer, one-flash ZIP, Wiki
+
+- **Audio "error" in Safari was the server, not the decoder.** All three
+  `.m4a` were valid AAC-LC 44.1 kHz stereo (15 s, 30.4 s, 182.3 s), but
+  `tools/serve-test-media.sh` used `python3 -m http.server`, whose
+  `SimpleHTTPRequestHandler` does not answer `Range`. iOS Safari probes with
+  `Range: bytes=0-1`, receives `200`, and shows the player's error state. The
+  replacement `tools/serve_media.py` answers `206 Partial Content`, sets
+  `audio/mp4`, `audio/mpeg`, `audio/wav` and `image/jpeg`, keeps HTTP/1.1
+  alive, refuses directory listings and path traversal. Verified on the PC:
+  `curl -sI -H 'Range: bytes=0-1023' .../01-true-feelings.m4a` returns
+  `206`, `Content-Range: bytes 0-1023/262799`, `Content-Type: audio/mp4`;
+  the WAV returns `200`, the gallery and viewer pages return `200`.
+- **Tracks re-encoded to the port's rate.** `HakiosAudio.driver` advertises
+  48 kHz; the pack was 44.1 kHz. All tracks are now 48 kHz stereo AAC-LC
+  with `-movflags +faststart` (verified `moov` at offset 32, before `mdat`),
+  plus MP3 fallbacks, plus a generated 5 s 440 Hz PCM WAV tone
+  (`00-speaker-test.wav`) that needs no decoder.
+- **Photo crash.** The four JPEGs were progressive 1600x1200/1200x1600.
+  They are now baseline (non-progressive) sRGB JPEGs, EXIF stripped, at most
+  1400 px on the long side, with 700 px thumbnails in `photos/thumbs/`.
+  The gallery links to `viewer.html?p=...` instead of opening the raw `.jpg`
+  as an image document, uses the thumbnails with width/height, `loading=lazy`
+  and `decoding=async`. Verified on the PC with ImageMagick:
+  `Interlace: None` for all eight files; sizes 143-261 KiB for the full
+  photos and 46-63 KiB for the thumbnails (before: 0.7-1.2 MiB progressive).
+- **On-device IPA installer.** `installer/hero-installer.c` is a root daemon
+  on `127.0.0.1:8081`; it reads a multipart upload, unzips with zlib (there is
+  no unzip binary on iOS), requires exactly one `Payload/*.app`, checks every
+  Mach-O is plain arm64 and not FairPlay-encrypted, copies it to
+  `/Applications`, registers with `LSRegisterURL` plus a mobile
+  `registerApplication:`, and sets `lsdb3.gone` for a next-boot rebuild if
+  registration fails. `installer/hero-autorun.c` starts it and then becomes
+  `hero-run`. There is no AMFI bypass: it relies on the port's
+  `cs_enforcement_disable=1`, exactly like the drop path. The
+  `mesa-ios` workflow builds both through `gpu/eagl/build-eagl.sh`; the
+  binaries were not built or run on the phone in this session.
+- **One-flash TWRP ZIP.** `tools/build-twrp-zip.py` runs
+  `tools/build-drop.py`, checks the gzip stream and the BOOT/drop hashes,
+  fills `twrp/update-binary.in`, writes a ZIP64 archive and reads every
+  payload member back. The phone script checks the device and partitions,
+  remounts `/data` read-only if the ZIP is on internal storage, verifies the
+  gzip CRC, writes USERDATA (root), BOOT and the drop zone, reads all three
+  back against SHA-256 and reboots to iOS. The builder and its template are
+  committed; the generated ZIP is not.
+- **PC validation of the ZIP.** A test ZIP was built with
+  `--allow-missing-installer` from the local parts, BOOT and mesa artifact:
+  the builder reported the expected 20 GiB image and 22,257,680-byte BOOT,
+  and re-read every payload member successfully (see the final report for
+  the exact sizes). It was not flashed: the phone was unreachable
+  (192.168.2.63 did not answer ping and lockdownd 62078 was closed).
+- **GitHub Wiki** created through the repository's Wiki remote
+  (`ios-herolte.wiki.git`) with Home, Installation, On-Device Installer,
+  Test Media, Troubleshooting, Limitations and Building pages plus a sidebar.
+- **Not verified on the phone in this session:** audio playback after the
+  48 kHz/faststart change, photo opening in Safari after the baseline
+  conversion, Safari speed, the installer, and the ZIP flash. These are
+  PC-side checks and code paths until a boot log says otherwise.

@@ -4,13 +4,14 @@ A small, freely licensed pack for testing the speaker, the display and the
 decoders on the S7 port. It is **not** Apple's content and is safe to keep in
 this repository.
 
-## Music (`music/`, AAC/M4A, 44.1 kHz stereo)
+## Music (`music/`, AAC-LC / MP3, **48 kHz** stereo)
 
 | File | Track | Artist | Length | License |
 | --- | --- | --- | --- | --- |
-| `01-true-feelings.m4a` | True Feelings | Radio Hummingbird | 15 s | CC0 |
-| `02-joyeux-anniversaire.m4a` | Joyeux Anniversaire | Comme Jospin | 30 s | CC0 |
-| `03-gran-vals.m4a` | Gran Vals | Francisco Tárrega, played by Joni Ikäläinen | 3:02 | Public domain |
+| `00-speaker-test.wav` | 440 Hz tone (PCM WAV) | generated with `ffmpeg` | 5 s | CC0 |
+| `01-true-feelings.m4a` / `.mp3` | True Feelings | Radio Hummingbird | 15 s | CC0 |
+| `02-joyeux-anniversaire.m4a` / `.mp3` | Joyeux Anniversaire | Comme Jospin | 30 s | CC0 |
+| `03-gran-vals.m4a` / `.mp3` | Gran Vals | Francisco Tárrega, played by Joni Ikäläinen | 3:02 | Public domain |
 
 Sources (Wikimedia Commons):
 
@@ -18,20 +19,34 @@ Sources (Wikimedia Commons):
 - <https://commons.wikimedia.org/wiki/File:Comme_Jospin_-_09_-_Joyeux_Anniversaire.ogg>
 - <https://commons.wikimedia.org/wiki/File:Francisco_T%C3%A1rrega_-_Gran_Vals.ogg>
 
-The originals were Ogg Vorbis; they were transcoded to AAC so iOS and Safari
-can play them without an extra codec.
+The originals were Ogg Vorbis. They are shipped as **AAC-LC in M4A with
+`+faststart`** and as an **MP3 fallback**. Both are 48 kHz, 16-bit stereo
+because `gpu/hakios-audio/hakios.audio.h` advertises exactly
+`HAKIOS_AUDIO_RATE` = 48000 Hz for the speaker, and keeping the file at the
+device rate removes one resampling step from the path. The M4A files are also
+`+faststart` so Safari can start before the whole file arrives.
 
-## Photos (`photos/`, JPEG, sRGB)
+The 5-second WAV tone is the first thing to try when the speaker is silent: it
+needs no AAC/MP3 decoder at all.
+
+## Photos (`photos/`, baseline JPEG, sRGB)
 
 | File | Subject | Photographer | Source |
 | --- | --- | --- | --- |
-| `01-canoe.jpg` | canoe at sunset | Michael Quinn | <https://unsplash.com/photos/scwYrU5hCSM> |
-| `02-mountain.jpg` | mountain lake | Paul E. Harrer | <https://unsplash.com/photos/TI-B-TNYJMU> |
-| `03-beach.jpg` | beach and cliffs | Rob Bye | <https://unsplash.com/photos/Kc7xqFTtcc4> |
-| `04-woman-portrait.jpg` | portrait at sunset (1200×1600) | Julia Caesar | <https://unsplash.com/photos/3-3k_sYEJ1s> |
+| `01-canoe.jpg` | canoe at sunset (1400×1050) | Michael Quinn | <https://unsplash.com/photos/scwYrU5hCSM> |
+| `02-mountain.jpg` | mountain lake (1400×1050) | Paul E. Harrer | <https://unsplash.com/photos/TI-B-TNYJMU> |
+| `03-beach.jpg` | beach and cliffs (1400×1050) | Rob Bye | <https://unsplash.com/photos/Kc7xqFTtcc4> |
+| `04-woman-portrait.jpg` | portrait at sunset (1050×1400) | Julia Caesar | <https://unsplash.com/photos/3-3k_sYEJ1s> |
 
 Downloaded through [Lorem Picsum](https://picsum.photos/) (Unsplash License:
 free to use, no attribution required; credited here anyway).
+
+The files are **baseline** (non-progressive) JPEGs, stripped of EXIF, with
+4:2:0 chroma. `photos/thumbs/` holds 700 px versions for the gallery grid.
+Baseline JPEG avoids Safari's progressive-image path, which was crashing on the
+port when a photo was opened as a raw image document; the gallery now opens
+`viewer.html?p=...` instead of the `.jpg` directly, so the image is decoded
+inside a normal HTML page at a bounded size.
 
 ## Playing them
 
@@ -42,9 +57,17 @@ The reliable path on this port is **Safari over the LAN**:
 # Open the printed http://<PC-IP>:8080/ address in Safari on the S7.
 ```
 
-`index.html` is a small gallery with an audio player per track and the photos.
-The speaker and the GPU/display are the same paths Music.app and Photos.app
-use, so this tests the hardware even if those apps cannot import loose files.
+`tools/serve_media.py` answers **Range** requests (`206 Partial Content`),
+which iOS Safari needs before it will open an `<audio>` element; Python's stock
+`http.server` does not, and the player reported "error" with files that were
+perfectly valid. The server also sets `audio/mp4`, `audio/mpeg`, `audio/wav` and
+`image/jpeg`, keeps HTTP/1.1 alive, and disables directory listings. Check it
+without the phone:
+
+```sh
+curl -sI -H 'Range: bytes=0-1023' http://127.0.0.1:8080/music/01-true-feelings.m4a
+# HTTP/1.1 206 Partial Content, Content-Range: bytes 0-1023/262799
+```
 
 The same files can be copied into the drop zone (they land in
 `/private/var/herolte/media/`):

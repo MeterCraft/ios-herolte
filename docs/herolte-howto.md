@@ -18,6 +18,34 @@ bootloader (OEM unlock), **TWRP** and `adb` on a PC. Other S7 variants
 (G930FD, G935F edge, Snapdragon models) are untested and have different
 hardware.
 
+## One-flash TWRP ZIP
+
+Once you have the four root parts, the BOOT image and the `mesa-ios` artifact
+(steps 1-5 below; it also contains the on-device installer), build a single
+ZIP that flashes and verifies everything on the phone:
+
+```sh
+python3 tools/build-twrp-zip.py \
+  --root-parts ../work/root.img.gz.part00 ../work/root.img.gz.part01 \
+               ../work/root.img.gz.part02 ../work/root.img.gz.part03 \
+  --boot ../work/xnu-boot.img \
+  --mesa ../work/artifacts/mesa \
+  --installer ../work/artifacts/installer \
+  --out ../work/herolte-twrp.zip
+```
+
+Copy the ZIP to an external SD card (recommended) or to internal storage, and
+flash it in TWRP. The script checks the phone and the gzip stream, writes
+USERDATA, BOOT and the drop zone, reads all three back, compares SHA-256 and
+reboots into iOS. No adb commands and no manual copying after the flash. It
+includes the **on-device IPA installer** (see
+[section 5](#5-drop-zone-gpu-libraries-audio-wi-fi)); open
+`http://127.0.0.1:8081/` in Safari on the phone to install an `.ipa`.
+
+The ZIP is built locally because it contains Apple-derived code; it is **not**
+committed and must not be published. The manual steps in sections 4-6 remain
+the reference if you want to see or change each write.
+
 What works (November 2026): the iPhone X iOS 16.7.16 userland to the home
 screen and apps, **GPU acceleration** (Mali-T880 through OpenGL ES, double
 buffered display scaled by the display's VGR0), all 8 cores with a thermal
@@ -170,6 +198,12 @@ python3 tools/herolte-drop.py adb \
 ```
 
 Apps: add `app=Foo.ipa` (or `app=Foo.app`, a folder) to the same command.
+There is also an on-device installer: the `mesa-ios` artifact contains
+`hero-installer` and `hero-autorun`; put them in `work/artifacts/installer/`
+and the drop package carries them. Safari on the phone then opens
+`http://127.0.0.1:8081/`, where an `.ipa` is uploaded, extracted on the phone
+(no PC) and copied to `/Applications`. It accepts plain arm64, non-FairPlay
+apps only.
 On the next boot hero-run moves each app to `/Applications` and registers
 it with LaunchServices. Only apps that are **not encrypted** run here:
 open-source apps and your own builds (an `.ipa` exported from Xcode, the
@@ -203,7 +237,8 @@ The package holds 128 MiB in all.
 
 ### Test media: music and photos
 
-`media/` holds three freely licensed tracks (AAC) and four photos (JPEG) for
+`media/` holds three freely licensed tracks (48 kHz AAC-LC + MP3 fallback,
+plus a PCM WAV tone) and four baseline JPEG photos with 700 px thumbnails for
 testing the speaker and the display. The reliable path is **Safari over the
 LAN**, because Music and Photos keep their own library databases and do not
 import loose files:
@@ -213,8 +248,11 @@ import loose files:
 # open the printed http://<PC-IP>:8080/ in Safari on the S7
 ```
 
-The page has an `<audio>` player per track and the photos, so it exercises the
-same speaker and GPU/display paths. The files can also stay on the phone:
+`serve_media.py` answers HTTP `Range` requests (206) and keep-alive: Safari
+will not open an `<audio>` element against a server that only sends `200`, and
+the player then shows "error" for a perfectly valid file. The page has an
+`<audio>` player per track and thumbnails that open `viewer.html`, so it
+exercises the same speaker and GPU/display paths. The files can also stay on the phone:
 `work/drop-setup.sh` includes `work/media/` when it is symlinked to
 `repo/media/` (the default here), and they land in
 `/private/var/herolte/media/`.
@@ -225,9 +263,10 @@ name.
 
 ## 6. Flash (TWRP)
 
-Unmount `/data` in TWRP (Mount menu) first. Check the partitions on your
-phone (`ls -l /dev/block/platform/155a0000.ufs/by-name/`): on the tested
-phone BOOT is `sda5` and USERDATA is `sda18`.
+The one-flash ZIP above does this automatically. These are the equivalent
+manual commands. Unmount `/data` in TWRP (Mount menu) first. Check the
+partitions on your phone (`ls -l /dev/block/platform/155a0000.ufs/by-name/`):
+on the tested phone BOOT is `sda5` and USERDATA is `sda18`.
 
 ```sh
 # iOS root into USERDATA (64 MiB chunks, each verified by SHA-256;

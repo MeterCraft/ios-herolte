@@ -23,3 +23,12 @@ nvram.txt*
 *.blob
 *.adt
 payload*.bin
+
+# generated installers/build products (never commit these)
+*.zip
+herolte-drop.bin
+herolte-*.bin
+dist/
+out/
+artifacts/
+work/

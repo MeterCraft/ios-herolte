@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>herolte photo</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; background: #111; color: #eee; }
+  body { font: 17px/1.45 -apple-system, system-ui, sans-serif; padding: 12px 12px 28px; }
+  a { color: #8cf; }
+  .bar { display: flex; gap: 12px; align-items: baseline; justify-content: space-between; margin-bottom: 10px; }
+  h1 { font-size: 1em; margin: 0; font-weight: 600; color: #ccc; }
+  img { display: block; width: auto; height: auto; max-width: 100%; margin: 0 auto;
+        background: #222; border-radius: 8px; }
+  p { color: #888; font-size: .9em; text-align: center; }
+</style>
+<div class="bar"><a href="index.html">‹ Gallery</a><h1 id="name"></h1><span></span></div>
+<img id="photo" alt="">
+<p id="hint">Loading…</p>
+<script>
+  const params = new URLSearchParams(location.search);
+  const path = params.get("p") || "";
+  const img = document.getElementById("photo");
+  const name = document.getElementById("name");
+  const hint = document.getElementById("hint");
+  // Only files from this gallery; the path never leaves media/.
+  if (/^photos\/[A-Za-z0-9._-]+\.jpg$/.test(path)) {
+    name.textContent = path.split("/").pop();
+    img.src = path;
+    img.alt = name.textContent;
+    img.addEventListener("load", () => { hint.textContent = img.naturalWidth + " × " + img.naturalHeight + " px"; });
+    img.addEventListener("error", () => { hint.textContent = "Could not load this photo."; });
+  } else {
+    hint.textContent = "No photo selected.";
+  }
+</script>
+</html>

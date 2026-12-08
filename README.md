@@ -34,11 +34,25 @@ This fork is based on the upstream `herolte` branch. On top of it:
   support it.
 - **Measured evidence** — first Linux-built boot, boot log with no panics, and
   Wi-Fi throughput (11.7 Mbit/s over LAN), recorded in `HEROLTE_PROGRESS.md`.
+- **One-flash TWRP ZIP** — `tools/build-twrp-zip.py` packs the root, BOOT,
+  drop zone and on-device installer, verifies every write on the phone and
+  reboots to iOS. It is built locally from your own artifacts (Apple-derived
+  code; never committed).
+- **Working test media** — 48 kHz AAC-LC with `+faststart`, MP3 and PCM WAV
+  fallbacks, baseline JPEGs with thumbnails, and a Range-capable HTTP server
+  (`tools/serve_media.py`), because iOS Safari refuses `<audio>` without
+  `206 Partial Content` and crashes on progressive JPEGs opened raw.
+- **On-device IPA installer** — a root daemon on `127.0.0.1:8081`: upload an
+  `.ipa` from Safari on the phone, it is unpacked and registered in
+  `/Applications` without a PC. Plain arm64, non-FairPlay apps only; not
+  TrollStore.
+- **A GitHub Wiki** — user-facing install, installer, media, troubleshooting
+  and limitations pages, separate from this repository's docs.
 
 The upstream repository has issues disabled; fixes and questions can go through
 a pull request or this fork's issues.
 
-**Status, 2026-11-15:** Apple's XNU kernel boots on a flat Galaxy S7 and runs the
+**Status, 2026-12-08:** Apple's XNU kernel boots on a flat Galaxy S7 and runs the
 unmodified **iPhone X iOS 16.7.16 userland** to the home screen with **GPU
 acceleration**, **Wi-Fi**, **Bluetooth**, **sound** and the **front camera**:
 CoreAnimation renders on the Mali-T880 through OpenGL ES (Mesa Panfrost under
@@ -50,6 +64,8 @@ is no Metal.
 **Try it:** [docs/herolte-howto.md](docs/herolte-howto.md). Apple's software and
 the Wi-Fi firmware are not in this repository: you build the iOS root from
 Apple's IPSW in a private repository and take the firmware from your own phone.
+The **[Wiki](https://github.com/MeterCraft/ios-herolte/wiki)** has the shorter
+install, installer, media, troubleshooting and limitations pages.
 
 **No macOS or private repository?** [docs/herolte-linux-howto.md](docs/herolte-linux-howto.md)
 builds the same iOS root locally on Linux, start to finish, with the fixes the

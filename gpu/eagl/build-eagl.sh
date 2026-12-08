@@ -90,3 +90,16 @@ codesign -s - -f --entitlements "$HERE/test/hero-run.entitlements" "$OUT/hero-ru
 # hero-oslog (dropped as hero-run's test): iOS's own log, read from logd's store, into the kernel's log.
 $CC -O2 -Wall -fobjc-arc -o "$OUT/hero-oslog" "$HERE/test/hero-oslog.m" -framework Foundation
 codesign -s - -f --entitlements "$HERE/test/hero-oslog.entitlements" "$OUT/hero-oslog"
+
+# The on-device IPA installer (installer/): a root daemon on 127.0.0.1:8081
+# plus the autorun wrapper that starts it and then becomes hero-run.  Built
+# here so the existing mesa-ios workflow produces it; the TWRP ZIP builder
+# takes the two files from the artifact.
+if [ -f "$HERE/../../installer/hero-installer.c" ]; then
+  $CC -O2 -Wall -Wextra -o "$OUT/hero-installer" "$HERE/../../installer/hero-installer.c" \
+    -framework Foundation -framework CoreFoundation -lz
+  $CC -O2 -Wall -Wextra -o "$OUT/hero-autorun" "$HERE/../../installer/hero-autorun.c"
+  codesign -s - -f --entitlements "$HERE/test/hero-run.entitlements" "$OUT/hero-installer"
+  codesign -s - -f --entitlements "$HERE/test/hero-run.entitlements" "$OUT/hero-autorun"
+  otool -L "$OUT/hero-installer" "$OUT/hero-autorun"
+fi
