@@ -8,6 +8,12 @@
  * test program.  If the installer cannot start, the boot is unchanged: the
  * child simply exits and hero-run still runs.
  *
+ * The kernel installs a new drop package in the background while launchd is
+ * already running, so launchd can execute this wrapper before every file of
+ * the package has been written.  hero-run is written before autorun (see
+ * tools/build-drop.py), but the first boot after an interrupted write can
+ * still see it missing: wait for it instead of failing the whole boot.
+ *
  * Build (in CI, with the iPhoneOS SDK):
  *   xcrun --sdk iphoneos clang -arch arm64 -miphoneos-version-min=16.0 \
  *     -isysroot "$(xcrun --sdk iphoneos --show-sdk-path)" -O2 -Wall \
@@ -23,6 +29,16 @@
 #include <unistd.h>
 
 #define DROP_DIR "/private/var/herolte/"
+
+static void
+console(const char *what)
+{
+	int fd = open("/dev/console", O_WRONLY | O_APPEND);
+	if (fd >= 0) {
+		dprintf(fd, "hero-autorun: %s (%s)\n", what, strerror(errno));
+		close(fd);
+	}
+}
 
 int
 main(void)
@@ -44,6 +60,15 @@ main(void)
 	/* Give the listener a moment to bind before Safari is usable; hero-run
 	 * takes minutes anyway, so this costs nothing. */
 	sleep(1);
-	execl(DROP_DIR "hero-run", DROP_DIR "hero-run", (char *)NULL);
+	for (int i = 0; i < 120; i++) {
+		execl(DROP_DIR "hero-run", DROP_DIR "hero-run", (char *)NULL);
+		if (errno != ENOENT && errno != EACCES && errno != ETXTBSY) {
+			console("cannot run hero-run");
+			break;
+		}
+		if (i == 0 || i == 119)
+			console("waiting for hero-run");
+		sleep(1);
+	}
 	return 127;
 }

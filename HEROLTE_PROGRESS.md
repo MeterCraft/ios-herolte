@@ -903,3 +903,31 @@ Still needed from a device with an external SD card: flashing the complete
 1.8 GiB `/tmp` ramdisk), which is exactly why the ZIP is meant for an SD card
 or USB OTG. Booting iOS with the new drop and opening Safari/audio was left
 to a normal boot from TWRP.
+
+### 2026-12-08: the first boot after a new drop id can hang on the console
+
+After the drop package above was written, the next boot installed it *during*
+launchd startup (the kernel thread from 0241 waits for the read-write remount,
+which happens after launchd begins) and the screen stayed on the kernel
+console. The ring log showed that the install did finish
+(`HEROLTE DROP: package 1796718073: 44 entries written, 0 failed`) and that
+`autorun` exec'd `hero-run`, which ran its full extension pass; SpringBoard
+and backboardd were up, lockdownd served 62078 and Wi-Fi joined. The 200+
+`CRASH mediaserverd ... no EAGLContext given` lines in that log are also in
+the older, known-good logs and are not related.
+
+The cause is the order of the package: `autorun` was the first entry, so a
+new `hero-autorun` could be executed while `hero-run` (written later) was
+still missing, which leaves the display on the console. The next boot with the
+same package id skipped the install and came up normally.
+
+Fixes in `tools/build-drop.py` and `installer/hero-autorun.c`:
+- `autorun` is written **last**, after `hero-run`, the installer and the
+  libraries, so it only becomes active when the package is complete.
+- `hero-autorun` retries `exec hero-run` for up to 120 s on `ENOENT`,
+  `EACCES` and `ETXTBSY`, and reports the failure on `/dev/console`, instead
+  of giving up on the first try.
+
+The lesson for every future drop change: the install boot is racy by design
+(the kernel cannot wait for SpringBoard), so never let `autorun` depend on a
+file written after it.

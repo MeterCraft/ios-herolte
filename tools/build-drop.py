@@ -94,6 +94,14 @@ def main(argv=None):
     for app in args.app:
         items.append(("app", os.path.abspath(app)))
 
+    # The kernel writes the package into the root volume in the background,
+    # after launchd has already started (0241 starts a thread that waits for
+    # the read-write remount).  launchd's com.herolte.autorun job can run
+    # while that write is still in progress, so anything autorun execs must
+    # already be on disk: write autorun last, after hero-run and the libs.
+    autorun = [it for it in items if it[0] == "autorun"]
+    items = [it for it in items if it[0] != "autorun"] + autorun
+
     if not items:
         ap.error("nothing to pack")
     blob, entries, ident = pack(items)
