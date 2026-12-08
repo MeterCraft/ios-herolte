@@ -280,10 +280,11 @@ macho_check(const char *path)
 		return 0;
 	}
 	uint32_t magic = le32(data);
+	uint32_t fat_magic = be32(data);           /* the fat header is big-endian */
 	int result = 0;
-	if (magic == 0xcafebabe || magic == 0xcafebabf) {
+	if (fat_magic == 0xcafebabe || fat_magic == 0xcafebabf) {
 		uint32_t count = be32(data + 4);
-		size_t wide = magic == 0xcafebabf;
+		size_t wide = fat_magic == 0xcafebabf;
 		size_t entry = wide ? 32 : 20;
 		result = -1;
 		for (uint32_t i = 0; i < count && i < 32; i++) {

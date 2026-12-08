@@ -75,6 +75,13 @@ below were validated on the PC only; the progress log says so explicitly.
 - If `/data` is mounted and the ZIP is on `/sdcard`, the script remounts
   `/data` read-only; an external SD card or USB OTG is the cleaner path.
 - Never add code to `twrp/update-binary.in` that writes any other partition.
+- Keep the script inside TWRP's tool set, which was verified on the device:
+  `/sbin/sh` is **32-bit** for `$(( ))` (25 GiB values wrap, so compute in
+  512-byte sectors or with `awk`), `gzip` is toybox and has **no `-t`** (use
+  `gzip -dc >/dev/null`), `unzip` is Info-ZIP (ZIP64 end records work), and
+  `dd`, `sha256sum`, `stat`, `blockdev` are available. Re-run the `/tmp`
+  simulation from `HEROLTE_PROGRESS.md` after changing the script; a PC
+  busybox test does not catch these.
 
 ## The on-device IPA installer
 

@@ -862,3 +862,44 @@ local copy in `C:\Users\amanc\herolte\ref`, outside the repo):
   48 kHz/faststart change, photo opening in Safari after the baseline
   conversion, Safari speed, the installer, and the ZIP flash. These are
   PC-side checks and code paths until a boot log says otherwise.
+
+### 2026-12-08, later: TWRP and device checks found two real bugs
+
+The phone was in TWRP after all (adb `recovery`, TWRP 3.7.0_9-1, `herolte`),
+so the phone-side script was run on the device itself with the real TWRP
+busybox/toybox, a small gzip payload and `/tmp` files in place of the
+partitions. That immediately found two bugs that no PC test could have caught:
+
+1. **TWRP's `gzip` is toybox and has no `-t`.** The pre-write CRC check
+   `... | gzip -t` failed with `gzip: Unknown option t` and stopped the flash
+   before anything was written. Fixed by decompressing to `/dev/null`
+   (`gzip -dc >/dev/null`), which is the portable CRC check; the write below
+   checks the same stream again.
+2. **TWRP's `/sbin/sh` does 32-bit `$(( ))` arithmetic.** 26,990,346,240 and
+   21,474,836,480 wrap modulo 2^32, so the drop-zone block was computed as
+   264,191 instead of 6,555,647 (it would have landed inside the iOS root),
+   the "USERDATA is at least 24 GiB" test degenerated to `>= 0`, and
+   `$((ROOT_SIZE / 1048576))` became 0, which would have read back nothing
+   and failed with a bogus checksum error. Fixed by working in 512-byte
+   sectors (`blockdev --getsz`, 52,715,520 fits in 32 bits) and by deriving
+   `ROOT_MIB`/`ROOT_BLOCKS` with `awk` (double precision, exact here).
+
+After the fixes the unmodified production script ran end to end on the phone
+against `/tmp` files: gzip CRC check, 8 MiB root write, readback, BOOT write,
+readback, drop write at block **6,555,647** (the production value), readback,
+and the simulated reboot. The same script also read a ZIP with 65,546 entries,
+which forces a ZIP64 end-of-central-directory record: TWRP's Info-ZIP unzip
+accepted it, so the ZIP64 structure the real 5.83 GiB archive uses is
+supported by this recovery.
+
+The new drop package (GPU/audio userland plus `hero-installer` and
+`hero-autorun`, 33,509,376 bytes) was then written to the real drop zone at
+block 6,555,647 and read back: SHA-256
+`042c5c928f03f759b87b5c26343b01fda4aeecb236a9cadcc25ffe104ec5a6d1` on both
+sides. Root and BOOT were not touched by this step.
+
+Still needed from a device with an external SD card: flashing the complete
+5.83 GiB ZIP. It cannot be stored on this phone (no ext4 `/data`, no SD card,
+1.8 GiB `/tmp` ramdisk), which is exactly why the ZIP is meant for an SD card
+or USB OTG. Booting iOS with the new drop and opening Safari/audio was left
+to a normal boot from TWRP.

@@ -31,6 +31,10 @@ DROP_SHA256=@DROP_SHA256@
 BLOCK=4096
 DROP_BLOCKS=$((128 * 1024 * 1024 / BLOCK))
 LOG_BLOCKS=$((1 + 4 * 1024 * 1024 / BLOCK))
+# ROOT_SIZE is 20 GiB, which does not fit TWRP's 32-bit $(( )); awk uses
+# doubles and is exact for these integer divisions.
+ROOT_MIB=$(awk -v s="$ROOT_SIZE" 'BEGIN { printf "%d", s / 1048576 }')
+ROOT_BLOCKS=$(awk -v s="$ROOT_SIZE" 'BEGIN { printf "%d", s / 4096 }')
 PARTS="root.img.gz.part00 root.img.gz.part01 root.img.gz.part02 root.img.gz.part03"
 
 export PATH=/sbin:/system/bin:/system/xbin:$PATH
@@ -72,11 +76,15 @@ BOOT=/dev/block/platform/155a0000.ufs/by-name/BOOT
 DEVICE=$(getprop ro.product.device 2>/dev/null || true)
 [ -z "$DEVICE" ] || [ "$DEVICE" = "herolte" ] || fail "this ZIP is for herolte, the phone says '$DEVICE'"
 
-USERDATA_SIZE=$(blockdev --getsize64 "$USERDATA") || fail "cannot read the USERDATA size"
-[ "$USERDATA_SIZE" -ge $((24 * 1024 * 1024 * 1024)) ] || fail "USERDATA is only $USERDATA_SIZE bytes; expected about 25 GiB"
+# TWRP's /sbin/sh does 32-bit $(( )) arithmetic, so byte counts above 2 GiB
+# wrap.  Work in 512-byte sectors instead: the 25 GiB partition is 52715520
+# sectors, well below 2^31.  ("test" itself compares 64-bit, but only the
+# numbers in $(( )) are dangerous.)
+SECTORS=$(blockdev --getsz "$USERDATA") || fail "cannot read the USERDATA size"
+[ "$SECTORS" -ge 50331648 ] || fail "USERDATA is only $((SECTORS / 2048)) MiB; expected about 25 GiB"
 [ "$(blockdev --getsize64 "$BOOT")" = "41943040" ] || fail "BOOT is not the expected 40 MiB partition"
 
-ui_print "HEROLTE $VERSION for $DEVICE (USERDATA $((USERDATA_SIZE / 1024 / 1024)) MiB)"
+ui_print "HEROLTE $VERSION for $DEVICE (USERDATA $((SECTORS / 2048)) MiB)"
 
 # 2. USERDATA is about to be overwritten.  If /data is mounted only to read
 # this ZIP (the usual /sdcard case), remount it read-only and drop caches so
@@ -112,19 +120,21 @@ done
 # 4. Validate the gzip stream (CRC of every part, no temporary copy: /tmp is
 # a ramdisk far smaller than the image).
 ui_print "Checking the root image stream (gzip CRC)..."
+# TWRP's gzip (toybox) has no "-t": decompressing to /dev/null is the
+# portable CRC check (the same stream is checked again by the write below).
 for p in $PARTS; do
     unzip_part "$p"
-done | gzip -t || fail "the root image stream is damaged (gzip CRC); the ZIP is incomplete"
+done | gzip -dc >/dev/null || fail "the root image stream is damaged (gzip CRC); the ZIP is incomplete"
 
 # 5. Write the root image.  gzip -dc checks the CRC again as it goes.
-ui_print "Writing the 20 GiB iOS root to USERDATA (this takes a while)..."
+ui_print "Writing the $((ROOT_MIB / 1024)) GiB iOS root to USERDATA (this takes a while)..."
 for p in $PARTS; do
     unzip_part "$p"
 done | gzip -dc | dd of="$USERDATA" bs=1048576 2>/dev/null || fail "writing USERDATA failed"
 sync
 
 ui_print "Verifying the root image by reading it back (several minutes)..."
-GOT_ROOT=$(dd if="$USERDATA" bs=1048576 count=$((ROOT_SIZE / 1048576 + 1)) 2>/dev/null | head -c "$ROOT_SIZE" | sha_of_stream)
+GOT_ROOT=$(dd if="$USERDATA" bs=1048576 count="$ROOT_MIB" 2>/dev/null | sha_of_stream)
 [ "$GOT_ROOT" = "$ROOT_SHA256" ] || fail "USERDATA readback mismatch: $GOT_ROOT"
 ui_print "Root image verified."
 
@@ -143,8 +153,8 @@ ui_print "BOOT verified."
 # 7. Drop-zone package: the 128 MiB below the 4 MiB kernel log, at the end
 # of USERDATA.  The kernel derives the same offset from the partition size.
 [ "$DROP_SIZE" -le $((DROP_BLOCKS * BLOCK - BLOCK)) ] || fail "drop package is too large"
-FIRST=$((USERDATA_SIZE / BLOCK - LOG_BLOCKS - DROP_BLOCKS))
-[ "$FIRST" -gt $((ROOT_SIZE / BLOCK)) ] || fail "USERDATA geometry is unexpected (drop zone overlaps the root)"
+FIRST=$((SECTORS / 8 - LOG_BLOCKS - DROP_BLOCKS))
+[ "$FIRST" -gt "$ROOT_BLOCKS" ] || fail "USERDATA geometry is unexpected (drop zone overlaps the root)"
 ui_print "Writing the drop-zone package at block $FIRST..."
 unzip_part "drop.bin" >/tmp/herolte-drop.bin || fail "cannot extract payload/drop.bin"
 [ "$(stat -c %s /tmp/herolte-drop.bin)" = "$DROP_SIZE" ] || fail "drop.bin has the wrong size"
