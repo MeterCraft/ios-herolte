@@ -1050,3 +1050,30 @@ Device report and `diag.html` output from the boot with the supervised installer
 media element's video surface. Not yet verified on the device. Also not yet
 clarified: what exactly the user saw crash in step 4 (Safari, the installer
 page, or the phone), and whether the installer page itself now loads.
+
+### 2026-12-09 (second TWRP collection): installer confirmed working, Safari jetsam-killed
+
+Collected after the device session with drop 1796822694
+(`work/logs/twrp-2026-12-09-b/`).
+
+- `installer.log` now has the new daemon line
+  `installer: started (pid 87, uid 0, port 8081, log ok, console 4)`, then
+  `GET /health` twice (the two `diag.html` runs), `GET /` three times,
+  `GET /apps`, and Safari's automatic `favicon.ico` / `apple-touch-icon*.png`
+  requests. The ring has
+  `hero-autorun: hero-installer started as pid 87 (start 1/20)` and no
+  restart. **The installer page loads and the daemon serves it.** The
+  2026-12-08 "not reachable" was entirely client-side; the loopback probe and
+  these requests settle it.
+- The same ring contains **107** `CRASH mediaserverd ... pc 0x0` entries, each
+  after a 1024x768 `'420f'` surface and four `no EAGLContext given` lines.
+  So every media-element playback attempt kills the media server; this is the
+  cause of `MEDIA_ERR_SRC_NOT_SUPPORTED`, not the file, MIME or Range.
+- **28** WebKit children exited with `xstat 0x9` (SIGKILL):
+  `EXIT com.apple.WebKit.GPU[...] xstat 0x9`,
+  `EXIT com.apple.WebKit.WebContent[...] xstat 0x9`. That is why Safari
+  stopped loading any page after the audio tests even though the phone still
+  answered ping. `JetsamEvent-2026-12-09-052706.ips` (238 processes) lists
+  `MobileSafari` pid 479 suspended and `hero-installer` pid 87 alive.
+  A restart via TWRP clears it; the WebAudio path added to `audio.html` is the
+  next test because it does not create the video surface.
