@@ -1,5 +1,6 @@
 # Working on the HEROLTE port (Galaxy S7 SM-G930F, Exynos 8890)
 
+- Maintainer of this fork: **MeterCraft** (<https://github.com/MeterCraft>); upstream: wardevsa/ios-a5xelte. Credit both when publishing.
 - Read `HEROLTE_PROGRESS.md` and `docs/herolte-bringup.md` first; record new device evidence in the former. The A5XELTE files below are the reference implementation this port adapts.
 - XNU trials may write only BOOT (`/dev/block/platform/155a0000.ufs/by-name/BOOT`). Keep the stock BOOT and a TWRP backup of EFS (IMEI) off the phone; never write EFS, RECOVERY or the bootloader partitions. Confirm every other partition write with the user first.
 - A full install also writes USERDATA (`sda18`) with the iOS HFSX root and the drop zone; that is destructive by design and documented in `docs/herolte-howto.md`. Never write EFS, RECOVERY, the bootloader or any other partition.

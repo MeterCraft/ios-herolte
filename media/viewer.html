@@ -14,8 +14,9 @@
   img { display: block; width: auto; height: auto; max-width: 100%; margin: 0 auto;
         background: #222; border-radius: 8px; }
   p { color: #888; font-size: .9em; text-align: center; }
+  .err { color: #e99; }
 </style>
-<div class="bar"><a href="index.html">‹ Gallery</a><h1 id="name"></h1><span></span></div>
+<div class="bar"><a href="index.html">‹ Gallery</a><h1 id="name"></h1><a id="full" href="#">full size</a></div>
 <img id="photo" alt="">
 <p id="hint">Loading…</p>
 <script>
@@ -24,15 +25,34 @@
   const img = document.getElementById("photo");
   const name = document.getElementById("name");
   const hint = document.getElementById("hint");
+  const full = document.getElementById("full");
   // Only files from this gallery; the path never leaves media/.
-  if (/^photos\/[A-Za-z0-9._-]+\.jpg$/.test(path)) {
-    name.textContent = path.split("/").pop();
-    img.src = path;
-    img.alt = name.textContent;
-    img.addEventListener("load", () => { hint.textContent = img.naturalWidth + " × " + img.naturalHeight + " px"; });
-    img.addEventListener("error", () => { hint.textContent = "Could not load this photo."; });
+  if (/^photos\/[a-z0-9._-]+\.jpe?g$/i.test(path)) {
+    const thumb = path.replace(/^photos\//, "photos/thumbs/");
+    name.textContent = path.replace(/^photos\//, "");
+    full.href = path;
+    img.onload = () => { hint.textContent = "Tap the image to zoom."; };
+    img.onerror = () => {
+      hint.textContent = "This image did not decode. The direct link is the original 1400 px JPEG.";
+      hint.className = "err";
+    };
+    // The 700 px thumbnail is the size the device already renders; the full
+    // 1400 px file stays one tap away for browsers that decode it.
+    img.src = thumb;
+    img.addEventListener("click", () => {
+      if (img.dataset.full === "1") {
+        img.dataset.full = "0";
+        img.style.maxWidth = "100%";
+        img.src = thumb;
+      } else {
+        img.dataset.full = "1";
+        img.style.maxWidth = "none";
+        img.src = path;
+      }
+    });
   } else {
     hint.textContent = "No photo selected.";
+    hint.className = "err";
   }
 </script>
 </html>

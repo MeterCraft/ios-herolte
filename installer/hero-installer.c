@@ -65,16 +65,29 @@
 #define MAX_PATH  1024
 
 static FILE *log_file;
+static int console_fd = -1;
 
+/* The log file lives on the iOS volume, which TWRP cannot read.  Mirror every
+ * line to /dev/console as well: that is the persistent kernel ring
+ * (tools/herolte-log-pull.py), so a failed start is visible without booting
+ * iOS twice. */
 static void
 logmsg(const char *fmt, ...)
 {
 	va_list ap;
 	va_start(ap, fmt);
 	if (log_file) {
-		vfprintf(log_file, fmt, ap);
+		va_list ap2;
+		va_copy(ap2, ap);
+		vfprintf(log_file, fmt, ap2);
 		fputc('\n', log_file);
 		fflush(log_file);
+		va_end(ap2);
+	}
+	if (console_fd >= 0) {
+		dprintf(console_fd, "hero-installer: ");
+		vdprintf(console_fd, fmt, ap);
+		dprintf(console_fd, "\n");
 	}
 	va_end(ap);
 }
@@ -1094,9 +1107,13 @@ main(void)
 	signal(SIGPIPE, SIG_IGN);
 	mkdir_p(INBOX);
 	log_file = fopen(LOG_FILE, "a");
-	logmsg("installer: started (uid %d, port %d)", geteuid(), PORT);
+	console_fd = open("/dev/console", O_WRONLY | O_APPEND);
+	logmsg("installer: started (pid %d, uid %d, port %d, log %s, console %d)",
+	    getpid(), geteuid(), PORT, log_file ? "ok" : "unavailable", console_fd);
 	if (geteuid() != 0)
 		logmsg("installer: WARNING: not root; /Applications will not be writable");
+	if (access("/Applications", W_OK) != 0)
+		logmsg("installer: WARNING: /Applications is not writable: %s", strerror(errno));
 
 	int server = socket(AF_INET, SOCK_STREAM, 0);
 	if (server < 0) {

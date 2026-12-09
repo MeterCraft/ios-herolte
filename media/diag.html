@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>herolte diagnostics</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; background: #111; color: #eee; }
+  body { font: 16px/1.45 -apple-system, system-ui, sans-serif; padding: 12px; }
+  h1 { font-size: 1.2em; margin: 4px 0 10px; }
+  a { color: #8cf; }
+  nav { margin: 8px 0 14px; }
+  nav a { display: inline-block; margin-right: 14px; }
+  button { font: inherit; padding: 10px 16px; border-radius: 8px; border: 1px solid #444;
+           background: #262626; color: #eee; }
+  pre { white-space: pre-wrap; word-break: break-word; background: #181818; border-radius: 8px;
+        padding: 10px; font: 13px/1.5 ui-monospace, Menlo, monospace; color: #9c9; }
+  pre .bad { color: #e99; }
+</style>
+
+<h1>herolte media diagnostics</h1>
+<nav><a href="index.html">Photos</a><a href="audio.html">Audio</a><a href="diag.html">Diagnostics</a></nav>
+<p>Tap <b>Run</b>, then read (or photograph) the result. It checks the HTTP
+Range support, the JPEG decode and the audio capabilities of this Safari.</p>
+<button id="run" type="button">Run</button>
+<pre id="out">not run yet</pre>
+
+<script>
+(function () {
+  var out = document.getElementById("out");
+  var lines = [];
+
+  function line(text, bad) {
+    lines.push((bad ? "FAIL  " : "ok    ") + text);
+    out.innerHTML = lines.map(function (l) {
+      return l.indexOf("FAIL") === 0 ? '<span class="bad">' + l.replace(/[<>&]/g, "") + "</span>" : l.replace(/[<>&]/g, "");
+    }).join("\n");
+  }
+
+  async function check(name, fn) {
+    try {
+      var r = await fn();
+      line(name + ": " + r);
+    } catch (e) {
+      line(name + ": " + (e && e.message ? e.message : e), true);
+    }
+  }
+
+  async function head(url, range) {
+    var opt = range ? { headers: { Range: "bytes=0-1" } } : {};
+    var r = await fetch(url, opt);
+    var body = await r.arrayBuffer();
+    return r.status + " len=" + body.byteLength +
+      (r.headers.get("Content-Range") ? " " + r.headers.get("Content-Range") : "") +
+      " " + (r.headers.get("Content-Type") || "");
+  }
+
+  function decodeImage(url) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      img.onload = function () { resolve(img.naturalWidth + "x" + img.naturalHeight); };
+      img.onerror = function () { reject(new Error("decode failed")); };
+      img.src = url;
+    });
+  }
+
+  function canPlay(type) {
+    var a = document.createElement("audio");
+    var r = a.canPlayType(type);
+    return r === "" ? "no" : r;
+  }
+
+  document.getElementById("run").addEventListener("click", async function () {
+    lines = [];
+    line("user agent: " + navigator.userAgent);
+    line("online=" + navigator.onLine);
+    await check("GET /health", function () { return head("health"); });
+    await check("Range thumb 01-canoe", function () { return head("photos/thumbs/01-canoe.jpg", true); });
+    await check("Range full 01-canoe", function () { return head("photos/01-canoe.jpg", true); });
+    await check("Range WAV", function () { return head("music/00-speaker-test.wav", true); });
+    await check("Range AAC", function () { return head("music/01-true-feelings.m4a", true); });
+    await check("Range MP3", function () { return head("music/01-true-feelings.mp3", true); });
+    await check("decode thumb", function () { return decodeImage("photos/thumbs/01-canoe.jpg"); });
+    await check("decode full", function () { return decodeImage("photos/01-canoe.jpg"); });
+    line("canPlay audio/mp4: " + canPlay("audio/mp4"));
+    line("canPlay audio/mpeg: " + canPlay("audio/mpeg"));
+    line("canPlay audio/wav: " + canPlay("audio/wav"));
+    line("canPlay audio/x-wav: " + canPlay("audio/x-wav"));
+    line("audio output: " + (navigator.mediaDevices ? "mediaDevices present" : "no mediaDevices"));
+  });
+})();
+</script>
+</html>

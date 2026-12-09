@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>herolte audio</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; background: #111; color: #eee; }
+  body { font: 17px/1.45 -apple-system, system-ui, sans-serif; padding: 12px 12px 28px; }
+  h1 { font-size: 1.25em; margin: 4px 0 2px; }
+  h2 { font-size: 1em; margin: 22px 0 8px; color: #bbb; }
+  a { color: #8cf; }
+  nav { margin: 10px 0 4px; }
+  nav a { display: inline-block; margin-right: 14px; }
+  .note { color: #888; font-size: .9em; }
+  audio { width: 100%; margin: 12px 0 6px; }
+  .tracks { display: grid; gap: 8px; }
+  .tracks button { font: inherit; text-align: left; padding: 12px; border: 1px solid #333;
+                   border-radius: 8px; background: #1b1b1b; color: #eee; }
+  .tracks button.on { border-color: #8cf; }
+  .tracks small { display: block; color: #888; }
+  #state { font: 14px/1.5 ui-monospace, Menlo, monospace; color: #9c9; white-space: pre-wrap;
+           background: #181818; border-radius: 8px; padding: 10px; min-height: 3.5em; }
+  #state.bad { color: #e99; }
+  .row { display: flex; gap: 10px; align-items: center; margin: 8px 0; }
+  .row button { font: inherit; padding: 6px 12px; background: #262626; color: #ddd;
+                border: 1px solid #444; border-radius: 6px; }
+</style>
+
+<h1>herolte audio</h1>
+<nav><a href="index.html">Photos</a><a href="audio.html">Audio</a><a href="diag.html">Diagnostics</a></nav>
+<p class="note">One player, one track at a time. Start with the 5 s speaker test:
+it is uncompressed PCM, so it needs the audio device but no AAC or MP3 decoder.</p>
+
+<div class="row">
+  <button type="button" data-fmt="m4a" id="faac">AAC (.m4a)</button>
+  <button type="button" data-fmt="mp3" id="fmp3">MP3</button>
+</div>
+
+<audio id="player" controls preload="none" playsinline></audio>
+<div id="state">tap a track</div>
+
+<div class="tracks">
+  <button type="button" data-src="music/00-speaker-test.wav" data-fmt="">
+    00 Speaker test <small>5 s, 440 Hz, 48 kHz PCM WAV — no decoder needed</small></button>
+  <button type="button" data-src="music/01-true-feelings" data-fmt="">
+    01 True Feelings <small>AAC-LC or MP3, 48 kHz stereo</small></button>
+  <button type="button" data-src="music/02-joyeux-anniversaire" data-fmt="">
+    02 Joyeux Anniversaire <small>AAC-LC or MP3, 48 kHz stereo</small></button>
+  <button type="button" data-src="music/03-gran-vals" data-fmt="">
+    03 Gran Vals <small>AAC-LC or MP3, 48 kHz stereo</small></button>
+</div>
+
+<p class="note">Direct links (useful if the player stays silent):
+<a href="music/00-speaker-test.wav" download>WAV</a>,
+<a href="music/01-true-feelings.m4a" download>01 m4a</a>,
+<a href="music/01-true-feelings.mp3" download>01 mp3</a>.</p>
+
+<script>
+(function () {
+  var player = document.getElementById("player");
+  var state = document.getElementById("state");
+  var fmt = "m4a";
+
+  var ERRORS = {
+    1: "MEDIA_ERR_ABORTED — the load was aborted",
+    2: "MEDIA_ERR_NETWORK — the file could not be fetched",
+    3: "MEDIA_ERR_DECODE — the file arrived but the decoder rejected it",
+    4: "MEDIA_ERR_SRC_NOT_SUPPORTED — no source could play this type"
+  };
+
+  function log(line, bad) {
+    state.textContent = line;
+    state.className = bad ? "bad" : "";
+  }
+
+  function describe(e) {
+    var a = e.target;
+    if (a.error) log("error " + a.error.code + ": " + (ERRORS[a.error.code] || "unknown"), true);
+    else log(e.type + "  (" + (a.currentSrc || a.src || "no src") + ")", false);
+  }
+
+  ["loadstart", "loadedmetadata", "canplay", "playing", "stalled", "error"].forEach(function (ev) {
+    player.addEventListener(ev, describe);
+  });
+
+  function setFormat(f) {
+    fmt = f;
+    document.getElementById("faac").style.borderColor = f === "m4a" ? "#8cf" : "#444";
+    document.getElementById("fmp3").style.borderColor = f === "mp3" ? "#8cf" : "#444";
+  }
+
+  function load(src, f) {
+    player.pause();
+    player.removeAttribute("src");
+    player.load();
+    log("loading " + src + (f ? "." + f : ""), false);
+    player.src = src + (f ? "." + f : "");
+    player.load();
+    var p = player.play();
+    if (p && p.catch) p.catch(function (err) { log("play() refused: " + err.name + " — " + err.message, true); });
+  }
+
+  document.querySelector(".tracks").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-src]");
+    if (!b) return;
+    document.querySelectorAll(".tracks button").forEach(function (x) { x.classList.remove("on"); });
+    b.classList.add("on");
+    var base = b.getAttribute("data-src");
+    load(base, base.slice(-4) === ".wav" ? "" : fmt);
+  });
+
+  document.getElementById("faac").addEventListener("click", function () {
+    setFormat("m4a");
+    var on = document.querySelector(".tracks button.on");
+    if (on && on.getAttribute("data-src").slice(-4) !== ".wav") load(on.getAttribute("data-src"), "m4a");
+  });
+  document.getElementById("fmp3").addEventListener("click", function () {
+    setFormat("mp3");
+    var on = document.querySelector(".tracks button.on");
+    if (on && on.getAttribute("data-src").slice(-4) !== ".wav") load(on.getAttribute("data-src"), "mp3");
+  });
+
+  setFormat("m4a");
+})();
+</script>
+</html>

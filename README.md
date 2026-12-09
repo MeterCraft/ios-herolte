@@ -336,4 +336,10 @@ More in [`NOTES.md`](NOTES.md).
 
 ## Credits
 
+**Maintainer of this fork: [MeterCraft](https://github.com/MeterCraft)** — the
+Linux build path and per-distribution packaging, the one-flash TWRP ZIP and its
+phone-side verifier, the on-device IPA installer, the Range-capable test-media
+server and the re-encoded 48 kHz/baseline test media, and the GitHub Wiki. This
+fork builds on [wardevsa/ios-a5xelte](https://github.com/wardevsa/ios-a5xelte).
+
 Built on Apple's open-source releases (xnu, IOHIDFamily, libpthread, hfs), [BearSSL](https://bearssl.org), [blacktop/darwin-xnu-build](https://github.com/blacktop/darwin-xnu-build), [ipsw](https://github.com/blacktop/ipsw), Qualcomm/Xiaomi's published Linux kernel sources for the hardware details, and [OrangeFox Recovery](https://orangefox.download). iOS itself is Apple's and is not distributed here.

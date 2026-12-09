@@ -44,9 +44,32 @@ free to use, no attribution required; credited here anyway).
 The files are **baseline** (non-progressive) JPEGs, stripped of EXIF, with
 4:2:0 chroma. `photos/thumbs/` holds 700 px versions for the gallery grid.
 Baseline JPEG avoids Safari's progressive-image path, which was crashing on the
-port when a photo was opened as a raw image document; the gallery now opens
-`viewer.html?p=...` instead of the `.jpg` directly, so the image is decoded
-inside a normal HTML page at a bounded size.
+port when a photo was opened as a raw image document.
+
+The gallery no longer navigates to the `.jpg` (and no longer navigates at all):
+tapping a thumbnail opens an overlay in `index.html` and loads the **700 px
+thumbnail**, the exact size that already renders in the grid. The 1400 px file
+is only loaded when the "full size" link or the in-overlay zoom is used.
+`viewer.html?p=photos/...` still exists for direct links and does the same
+thing (thumbnail first, full file on tap). This keeps every photo path away
+from both a document navigation and a larger decode, the two things that were
+failing on the device.
+
+## Audio and photo pages are separate
+
+`index.html` contains **no `<audio>` element** on purpose. On 2026-12-08 the
+device loaded the old combined page, thumbnails appeared, and nothing played;
+individual photos then did not open. `mediaserverd` on this port crashes with
+`no EAGLContext given`, and a crashing audio server must not be able to take
+the photo gallery down with it. Audio now lives in `audio.html` (one player,
+one track, explicit `error.code` reporting, a PCM WAV first) and the gallery
+has no media element at all.
+
+`diag.html` is a one-tap self-test: it reports the user agent, does `Range:
+bytes=0-1` fetches for each format, decodes the thumbnail and the full JPEG,
+and prints `canPlayType` for `audio/mp4`, `audio/mpeg`, `audio/wav` and
+`audio/x-wav`. If something still fails on the phone, that page says which
+layer failed without needing a PC.
 
 ## Playing them
 
