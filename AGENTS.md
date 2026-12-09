@@ -137,6 +137,21 @@ explicitly.
   artifact in `work/artifacts/installer/` before building the ZIP. The ZIP builder refuses to finish without them unless
   `--allow-missing-installer` is passed for a test.
 
+## Secrets scanning
+
+- `gitleaks` (8.30.1, binary from the project's release, checksum verified)
+  scans the working tree **and the whole history**, because the drop zone's
+  Wi-Fi passphrase, serials and phone dumps would only ever appear in an old
+  commit. Run it before publishing anything:
+  `gitleaks git . --log-opts="--all" --redact --no-banner --exit-code 1`
+  (and `gitleaks dir .` for uncommitted files).
+- The `gitleaks` workflow runs the same command on every push with
+  `fetch-depth: 0`, so a future secret fails CI instead of reaching the wiki or
+  the release. Do not replace it with a third-party action.
+- A scan on 2026-12-09 covered 763 commits, the working tree and the wiki and
+  found nothing. Do not commit the findings file or any report; keep the
+  command output in the job log only.
+
 ## Documentation and the Wiki
 
 - The GitHub Wiki is a real wiki (`ios-herolte.wiki.git`), not a `wiki/`
