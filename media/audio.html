@@ -168,7 +168,8 @@ device without any file or decoder.</p>
       var bytes = await response.arrayBuffer();
       waLog(label + ": " + bytes.byteLength + " bytes, decoding (context " + ctx.state + ")");
       var buffer = await new Promise(function (resolve, reject) {
-        ctx.decodeAudioData(bytes, resolve, reject);
+        var promise = ctx.decodeAudioData(bytes, resolve, reject);
+        if (promise && promise.then) promise.then(resolve, reject);
       });
       waLog(label + ": decoded " + buffer.duration.toFixed(2) + " s, " +
         buffer.numberOfChannels + " ch, " + buffer.sampleRate + " Hz; playing");
