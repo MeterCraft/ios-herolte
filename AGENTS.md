@@ -28,12 +28,19 @@ every request, and no request line exists. The daemon listened; Safari never
 connected. `libz`, dyld, `bind` and a crash are ruled out, and the device has
 no HTTP proxy. A supervised `hero-autorun` (logs every start and the exit
 status/signal on `/dev/console`) and a loopback probe in `media/diag.html` were
-written to the phone as drop package 1796822694 on 2026-12-09. Whether Safari
-can reach loopback is not yet verified. The gallery no longer creates an
-`<audio>` element and no longer navigates to a JPEG; that is also not yet
-re-verified. The TWRP ZIP was last validated on the PC plus a TWRP script
-simulation, not by a full flash (no ext4 `/data` and no external SD on this
-phone). The progress log says so explicitly.
+written to the phone as drop package 1796822694 on 2026-12-09. That boot
+verified the installer: the probe returned `reached`, `installer.log` recorded
+`GET /health`, `GET /`, `GET /apps` and Safari's icon requests, and the
+supervisor started the daemon once (`pid 87`, start 1/20). The installer page
+works; the 2026-12-08 failure was client-side. The gallery is still not
+re-verified. `<audio>` remains broken because `mediaserverd` crashes at
+`pc 0x0` after creating the media element's 1024x768 `'420f'` surface (107
+crashes in that ring); `audio.html` now also has a WebAudio path that avoids
+that surface, not yet tested. Safari can be killed by jetsam after heavy use
+(28 SIGKILL exits of WebKit WebContent/GPU in the same ring). The TWRP ZIP was
+last validated on the PC plus a TWRP script simulation, not by a full flash
+(no ext4 `/data` and no external SD on this phone). The progress log says so
+explicitly.
 
 ## Repository structure (the relevant parts)
 
@@ -143,13 +150,21 @@ phone). The progress log says so explicitly.
 
 - No phone access on 2026-12-08/09: audio/image/installer changes are not
   device-verified. Record a boot log before claiming they work.
-- On 2026-12-08 the on-device installer was silent. TWRP evidence on
-  2026-12-09 shows it did listen: five `ready at 127.0.0.1:8081` lines and no
-  request line, so the browser never connected. `libz.1.dylib` is not a file
-  in the root image but **is** in the dyld shared cache (checked in
-  `systemos.dmg`), so the link is valid. Do not change the installer's link,
-  bind address or ZIP parser before `media/diag.html`'s loopback probe says
-  whether Safari can reach `127.0.0.1:8081` at all.
+- The on-device installer is **verified working** (2026-12-09): the loopback
+  probe returned `reached` and `installer.log` contains `GET /health`,
+  `GET /`, `GET /apps` and Safari's icon requests, with the supervisor
+  starting the daemon once. The 2026-12-08 "silent" boot was client-side.
+  `libz.1.dylib` is not a file in the root image but **is** in the dyld shared
+  cache (checked in `systemos.dmg`), so the link is valid. There is no reason
+  to change the installer's link, bind address or ZIP parser.
+- `<audio>`/media elements are blocked by `mediaserverd`, which crashes at
+  `pc 0x0` after creating a 1024x768 `'420f'` surface and four
+  `no EAGLContext given` lines. The files, MIME and Range responses are fine
+  (`206`, correct types). Use the WebAudio path in `audio.html` for a test
+  that avoids that surface; it was not yet run on the device.
+- Safari can stop loading pages after its WebKit WebContent/GPU children are
+  SIGKILLed by jetsam (28 such exits were logged on 2026-12-09). Restart
+  through TWRP; this is separate from Wi-Fi, which stays up.
 - The S7 port cannot decode/play audio reliably while `mediaserverd` crashes;
   a silent WAV test means the HAL/audio server, not the codec.
 - LaunchServices on this setup sometimes returns `-1` on the install boot; the

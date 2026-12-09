@@ -50,11 +50,17 @@ This fork is based on the upstream `herolte` branch. On top of it:
   and photos that would not open, and `mediaserverd` crashes on this port, so
   the gallery no longer creates an audio element and opens photos in an
   in-page overlay with the 700 px image that already renders. `media/diag.html`
-  runs the Range, decode and `canPlayType` checks on the phone itself.
+  runs the Range, decode, `canPlayType` and installer-loopback checks on the
+  phone itself. On 2026-12-09 the loopback check and the installer page were
+  verified working; `<audio>` still fails with `MEDIA_ERR_SRC_NOT_SUPPORTED`
+  because `mediaserverd` crashes on the media element's video surface, so
+  `audio.html` also carries a WebAudio path (`fetch` + `decodeAudioData`) and a
+  440 Hz tone, neither using that surface (not yet device-tested).
 - **On-device IPA installer** — a root daemon on `127.0.0.1:8081`: upload an
   `.ipa` from Safari on the phone, it is unpacked and registered in
   `/Applications` without a PC. Plain arm64, non-FairPlay apps only; not
-  TrollStore.
+  TrollStore. Verified on 2026-12-09: the page, `/apps` and the icon requests
+  are in `installer.log`, and the supervisor started the daemon once.
 - **A GitHub Wiki** — user-facing install, installer, media, troubleshooting
   and limitations pages, separate from this repository's docs.
 
