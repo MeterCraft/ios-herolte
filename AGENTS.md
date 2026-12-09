@@ -21,13 +21,19 @@ leave the touch panel unpowered.
 The phone booted to the home screen again on 2026-12-08 (same drop id, so the
 kernel skipped the one-time install). The on-device IPA installer did **not**
 answer on `127.0.0.1:8081`, and the old combined media page loaded its
-thumbnails but played nothing and would not open a photo. The installer
-diagnostics are now mirrored to `/dev/console` (the ring) because the wrapper
-used to send the child's stderr to `/dev/null`; the gallery no longer creates
-an `<audio>` element and no longer navigates to a JPEG. Neither fix has been
-re-verified on the device yet, and the TWRP ZIP below was last validated on the
-PC plus a TWRP script simulation, not by a full flash (no ext4 `/data` and no
-external SD on this phone). The progress log says so explicitly.
+thumbnails but played nothing and would not open a photo. TWRP evidence on
+2026-12-09 changed the installer diagnosis: `installer.log` shows five
+`started`/`ready at http://127.0.0.1:8081/` pairs, the installed binary logs
+every request, and no request line exists. The daemon listened; Safari never
+connected. `libz`, dyld, `bind` and a crash are ruled out, and the device has
+no HTTP proxy. A supervised `hero-autorun` (logs every start and the exit
+status/signal on `/dev/console`) and a loopback probe in `media/diag.html` were
+written to the phone as drop package 1796822694 on 2026-12-09. Whether Safari
+can reach loopback is not yet verified. The gallery no longer creates an
+`<audio>` element and no longer navigates to a JPEG; that is also not yet
+re-verified. The TWRP ZIP was last validated on the PC plus a TWRP script
+simulation, not by a full flash (no ext4 `/data` and no external SD on this
+phone). The progress log says so explicitly.
 
 ## Repository structure (the relevant parts)
 
@@ -65,7 +71,11 @@ external SD on this phone). The progress log says so explicitly.
   `<audio>` element: `mediaserverd` crashes on this port and took the gallery
   down with it on 2026-12-08. The gallery shows the 700 px image in an overlay
   and only loads 1400 px on an explicit tap. `diag.html` is the on-phone test;
-  ask for its output before guessing at a decode or Range failure.
+  ask for its output before guessing at a decode or Range failure. It also
+  probes `http://127.0.0.1:8081/health` (no-cors, 5 s timeout): the installer
+  daemon logs every request, so a success in the page plus a new
+  `installer: GET /health` line in `installer.log` proves Safari can reach
+  loopback, while a failure means the browser never sent the request.
 - Serve with `tools/serve-test-media.sh` (`tools/serve_media.py`), not with
   `python3 -m http.server`: the stock server does not answer `Range`, so iOS
   Safari reports every valid track as an error.
@@ -133,10 +143,13 @@ external SD on this phone). The progress log says so explicitly.
 
 - No phone access on 2026-12-08/09: audio/image/installer changes are not
   device-verified. Record a boot log before claiming they work.
-- The on-device installer was silent on 2026-12-08. `libz.1.dylib` is not a
-  file in the root image but **is** in the dyld shared cache (checked in
-  `systemos.dmg`), so the link is valid; the next boot should say whether
-  dyld, `bind`, or something else stopped it.
+- On 2026-12-08 the on-device installer was silent. TWRP evidence on
+  2026-12-09 shows it did listen: five `ready at 127.0.0.1:8081` lines and no
+  request line, so the browser never connected. `libz.1.dylib` is not a file
+  in the root image but **is** in the dyld shared cache (checked in
+  `systemos.dmg`), so the link is valid. Do not change the installer's link,
+  bind address or ZIP parser before `media/diag.html`'s loopback probe says
+  whether Safari can reach `127.0.0.1:8081` at all.
 - The S7 port cannot decode/play audio reliably while `mediaserverd` crashes;
   a silent WAV test means the HAL/audio server, not the codec.
 - LaunchServices on this setup sometimes returns `-1` on the install boot; the

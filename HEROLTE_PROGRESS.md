@@ -983,3 +983,41 @@ Changes in `hero-installer`/`hero-autorun` and the media pages were validated
 on the PC only (HTTP 200/206, JavaScript syntax, `node --check`) and have not
 been re-run on the phone. The next boot must be collected before claiming
 they work.
+
+## 2026-12-09 (TWRP evidence): the installer listened, no request arrived
+
+Collected the 2026-12-08 boot read-only from TWRP with
+`tools/herolte-collect-twrp.py` (`work/logs/twrp-2026-12-09/`, not committed).
+
+- `installer.log` (405 bytes) has five pairs of `installer: started (uid 0,
+  port 8081)` / `installer: ready at http://127.0.0.1:8081/`. The installed
+  `hero-installer` (89,824 bytes, SHA-256 `a91fa465…03ac332`) contains the
+  per-request format string `installer: %s %s` (added in 1ccbf50, before that
+  binary was built). The log contains **no** request lines.
+- The ring shows `exec hero-installer` after `XPC[81] com.herolte.autorun`
+  and no `EXIT hero-installer`; no crash report matches `hero-installer` in
+  `crash-ls.txt`. `autorun.out` (86,722 bytes) is `hero-run` output only and
+  has no dyld or installer lines.
+- `/private/var/preferences/SystemConfiguration/preferences.plist` has no
+  HTTP/HTTPS proxy (`Proxies` is only `ExceptionsList` + `FTPPassive`).
+
+So the old diagnosis ("the installer never started") is wrong. The daemon
+bound `127.0.0.1:8081` and stayed up; the HTTP request never reached it. dyld,
+`libz`, `bind` and a daemon crash are all ruled out. The remaining variable is
+on the client side: Safari was not pointed at the address (or did not navigate
+there), or loopback is not reachable from the browser process.
+
+Wrote the supervised build as drop package **1796822694** (46 entries,
+33,538,048 bytes, read-back SHA-256 verified at block 6,555,647), then rebooted
+to iOS:
+
+- `hero-autorun` 70,080 bytes (SHA-256 `451c7cc1…d6087d`) starts a supervisor
+  for `hero-installer` 106,528 bytes (SHA-256 `a1171f53…b59099f`); both log to
+  `/dev/console`, so the ring now shows every start and the exit status or
+  signal.
+- `media/diag.html` now also probes `http://127.0.0.1:8081/health` (no-cors,
+  5 s timeout) and links the installer URL directly. If the probe succeeds,
+  Safari can reach loopback and the previous failure was the address entry; if
+  it fails, the request never leaves the browser.
+
+Not yet verified: whether that probe reaches the daemon on this boot.

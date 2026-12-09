@@ -22,7 +22,9 @@
 <h1>herolte media diagnostics</h1>
 <nav><a href="index.html">Photos</a><a href="audio.html">Audio</a><a href="diag.html">Diagnostics</a></nav>
 <p>Tap <b>Run</b>, then read (or photograph) the result. It checks the HTTP
-Range support, the JPEG decode and the audio capabilities of this Safari.</p>
+Range support, the JPEG decode, the audio capabilities of this Safari and
+whether Safari can reach the on-device installer on the loopback address.</p>
+<p><a href="http://127.0.0.1:8081/">Open the installer (127.0.0.1:8081)</a></p>
 <button id="run" type="button">Run</button>
 <pre id="out">not run yet</pre>
 
@@ -71,6 +73,23 @@ Range support, the JPEG decode and the audio capabilities of this Safari.</p>
     return r === "" ? "no" : r;
   }
 
+  // The daemon logs every request in installer.log.  A no-cors GET resolves as
+  // an opaque response when the port answers at all, and rejects when Safari
+  // cannot reach loopback (or nothing listens).
+  function loopback() {
+    var ctl = new AbortController();
+    var timer = setTimeout(function () { ctl.abort(); }, 5000);
+    return fetch("http://127.0.0.1:8081/health", {
+      mode: "no-cors", cache: "no-store", signal: ctl.signal
+    }).then(function (r) {
+      clearTimeout(timer);
+      return "reached (type=" + r.type + ")";
+    }, function (e) {
+      clearTimeout(timer);
+      throw new Error(e && e.name === "AbortError" ? "timeout after 5 s" : "unreachable: " + (e && e.message ? e.message : e));
+    });
+  }
+
   document.getElementById("run").addEventListener("click", async function () {
     lines = [];
     line("user agent: " + navigator.userAgent);
@@ -83,6 +102,7 @@ Range support, the JPEG decode and the audio capabilities of this Safari.</p>
     await check("Range MP3", function () { return head("music/01-true-feelings.mp3", true); });
     await check("decode thumb", function () { return decodeImage("photos/thumbs/01-canoe.jpg"); });
     await check("decode full", function () { return decodeImage("photos/01-canoe.jpg"); });
+    await check("installer 127.0.0.1:8081", loopback);
     line("canPlay audio/mp4: " + canPlay("audio/mp4"));
     line("canPlay audio/mpeg: " + canPlay("audio/mpeg"));
     line("canPlay audio/wav: " + canPlay("audio/wav"));

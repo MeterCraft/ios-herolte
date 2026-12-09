@@ -67,9 +67,13 @@ has no media element at all.
 
 `diag.html` is a one-tap self-test: it reports the user agent, does `Range:
 bytes=0-1` fetches for each format, decodes the thumbnail and the full JPEG,
-and prints `canPlayType` for `audio/mp4`, `audio/mpeg`, `audio/wav` and
-`audio/x-wav`. If something still fails on the phone, that page says which
-layer failed without needing a PC.
+prints `canPlayType` for `audio/mp4`, `audio/mpeg`, `audio/wav` and
+`audio/x-wav`, and probes the on-device installer on
+`http://127.0.0.1:8081/health`. If something still fails on the phone, that
+page says which layer failed without needing a PC. The installer probe matters
+because the daemon logged `ready` on 2026-12-08 but no request ever arrived:
+if the probe succeeds, Safari can reach loopback and the address bar was the
+problem; if it fails, the request never leaves the browser process.
 
 ## Playing them
 

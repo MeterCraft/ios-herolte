@@ -255,7 +255,9 @@ on purpose: `index.html` has no `<audio>` element (a crashing `mediaserverd`
 must not take the gallery down) and opens a photo in an in-place overlay with
 the 700 px thumbnail; `audio.html` has one player, the PCM WAV first and the
 `MediaError.code` on screen; `diag.html` reports the Range, decode and
-`canPlayType` results on the phone. The files can also stay on the phone:
+`canPlayType` results on the phone and probes the installer at
+`http://127.0.0.1:8081/health` (no-cors, 5 s timeout), which tells a blocked
+loopback apart from a mistyped address. The files can also stay on the phone:
 `work/drop-setup.sh` includes `work/media/` when it is symlinked to
 `repo/media/` (the default here), and they land in
 `/private/var/herolte/media/`.

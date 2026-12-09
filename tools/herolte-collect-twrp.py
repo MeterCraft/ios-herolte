@@ -49,7 +49,8 @@ def adb_ready() -> bool:
     p = run(["adb", "devices"])
     lines = [l for l in p.stdout.splitlines()[1:] if l.strip()]
     print("adb devices:", ", ".join(lines) if lines else "(none)")
-    return any("\tdevice" in l for l in lines)
+    # TWRP reports the state as "recovery", not "device".
+    return any(("\tdevice" in l or "\trecovery" in l) for l in lines)
 
 
 def hfs(*args: str):
