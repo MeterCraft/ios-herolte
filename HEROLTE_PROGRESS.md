@@ -1077,3 +1077,25 @@ Collected after the device session with drop 1796822694
   `MobileSafari` pid 479 suspended and `hero-installer` pid 87 alive.
   A restart via TWRP clears it; the WebAudio path added to `audio.html` is the
   next test because it does not create the video surface.
+
+### 2026-12-09: paused at the user's request
+
+Stopped device work here. Device report at the end of the session: about
+3 minutes to boot, roughly every second boot hangs at the lock screen, pages
+load but taps do not register, and the whole system is slow.
+
+Verified in this session, and safe to rely on later:
+
+- the on-device installer works: daemon pid 87 started once by the supervisor,
+  `GET /health`, `GET /`, `GET /apps` and the icon requests are in
+  `installer.log`; the page loads;
+- the media element fails because `mediaserverd` crashes at `pc 0x0` after a
+  1024x768 `'420f'` surface and four `no EAGLContext given` lines (107 crashes
+  in that ring), not because of the files, MIME or Range;
+- Safari stops loading pages after WebKit's WebContent/GPU children are
+  SIGKILLed (28 `xstat 0x9` exits in the same ring, plus a JetsamEvent).
+
+Not verified: the WebAudio path and the 440 Hz tone. They are in `audio.html`
+and only need a fresh boot. The lock-screen, tap and boot-time problems are a
+separate investigation; nothing in this session addressed them, and no further
+device work was done after this entry.
