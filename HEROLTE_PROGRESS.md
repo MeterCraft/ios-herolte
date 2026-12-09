@@ -1021,3 +1021,32 @@ to iOS:
   it fails, the request never leaves the browser.
 
 Not yet verified: whether that probe reaches the daemon on this boot.
+
+### 2026-12-09 (device, after drop 1796822694): loopback works, media element does not
+
+Device report and `diag.html` output from the boot with the supervised installer
+(photo of the screen, 2026-12-09):
+
+- `GET /health` 200, all five `Range: bytes=0-1` fetches **206** with the right
+  `Content-Range` and MIME (`image/jpeg`, `audio/wav`, `audio/mp4`,
+  `audio/mpeg`), thumbnail 700x525 and full 1400x1050 decode.
+- `installer 127.0.0.1:8081: reached (type=opaque)`, `canPlayType` `maybe` for
+  every audio type. **The original installer failure was the client side:**
+  loopback works; the daemon was listening all along.
+- `audio.html` still reports `error 4: MEDIA_ERR_SRC_NOT_SUPPORTED` for WAV,
+  AAC and MP3. `serve_media.log` shows the phone requested each file and got
+  `206`, so it is not the network, MIME or Range layer.
+- The ring shows the matching crash: `SWEET SURF: mediaserverd create id 4
+  1024x768 fmt 0x34323066 ... -> 0x0` (`0` = `kIOReturnSuccess`, so the
+  allocation works), followed by four `no EAGLContext given` and
+  `CRASH mediaserverd sig 11 pc 0x0 lr 0x19c2d858c`, repeatedly
+  (`id 5`, `id 6`, ...). The 1024x768 `420f` surface is the media element's
+  video/output surface; WebKit's `<audio>` path creates it even for PCM.
+  The earlier note that these crashes are "not related" to audio was wrong:
+  they are the prime suspect for code 4.
+
+`audio.html` now also has a **WebAudio** path (`fetch` + `decodeAudioData` +
+`AudioBufferSourceNode`, plus a 440 Hz oscillator) that does not create the
+media element's video surface. Not yet verified on the device. Also not yet
+clarified: what exactly the user saw crash in step 4 (Safari, the installer
+page, or the phone), and whether the installer page itself now loads.

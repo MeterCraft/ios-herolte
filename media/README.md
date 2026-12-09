@@ -75,6 +75,17 @@ because the daemon logged `ready` on 2026-12-08 but no request ever arrived:
 if the probe succeeds, Safari can reach loopback and the address bar was the
 problem; if it fails, the request never leaves the browser process.
 
+On 2026-12-09 that page reported `installer 127.0.0.1:8081: reached`, and
+`audio.html` still failed with `MEDIA_ERR_SRC_NOT_SUPPORTED` (code 4) for the
+WAV, AAC and MP3 while the server log showed a `206` for each. The ring shows
+why: `mediaserverd` allocates a 1024x768 `'420f'` surface for the media
+element and then crashes at `pc 0x0` after four `no EAGLContext given` lines
+(`SWEET SURF` returns success; the GL call is the null one). `audio.html`
+therefore has a second, independent path: **WebAudio** (`fetch` +
+`decodeAudioData` + `AudioBufferSourceNode`) plus a 440 Hz oscillator. Neither
+uses the media element's video surface. If WebAudio plays, the file and the
+HAL are fine and the `<audio>`/`mediaserverd` video path is the blocker.
+
 ## Playing them
 
 The reliable path on this port is **Safari over the LAN**:

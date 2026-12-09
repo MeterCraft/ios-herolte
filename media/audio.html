@@ -23,6 +23,9 @@
   #state { font: 14px/1.5 ui-monospace, Menlo, monospace; color: #9c9; white-space: pre-wrap;
            background: #181818; border-radius: 8px; padding: 10px; min-height: 3.5em; }
   #state.bad { color: #e99; }
+  #wa-state { font: 14px/1.5 ui-monospace, Menlo, monospace; color: #9c9; white-space: pre-wrap;
+              background: #181818; border-radius: 8px; padding: 10px; min-height: 3.5em; }
+  #wa-state.bad { color: #e99; }
   .row { display: flex; gap: 10px; align-items: center; margin: 8px 0; }
   .row button { font: inherit; padding: 6px 12px; background: #262626; color: #ddd;
                 border: 1px solid #444; border-radius: 6px; }
@@ -56,6 +59,21 @@ it is uncompressed PCM, so it needs the audio device but no AAC or MP3 decoder.<
 <a href="music/00-speaker-test.wav" download>WAV</a>,
 <a href="music/01-true-feelings.m4a" download>01 m4a</a>,
 <a href="music/01-true-feelings.mp3" download>01 mp3</a>.</p>
+
+<h2>WebAudio (no media element)</h2>
+<p class="note">If the player above reports <code>error 4</code>, these decode
+the file in Safari's WebAudio engine and play it through an
+<code>AudioBufferSourceNode</code>. That path does not create the video surface
+on which <code>mediaserverd</code> crashes. The 440 Hz tone tests the output
+device without any file or decoder.</p>
+
+<div class="row">
+  <button type="button" id="wa-wav">WebAudio WAV</button>
+  <button type="button" id="wa-aac">WebAudio AAC</button>
+  <button type="button" id="wa-mp3">WebAudio MP3</button>
+  <button type="button" id="wa-tone">440 Hz tone</button>
+</div>
+<div id="wa-state">not run</div>
 
 <script>
 (function () {
@@ -123,6 +141,73 @@ it is uncompressed PCM, so it needs the audio device but no AAC or MP3 decoder.<
   });
 
   setFormat("m4a");
+
+  /* WebAudio: fetch + decodeAudioData + AudioBufferSourceNode.  No <audio>
+     element and no MediaPlayer video surface, which is what crashes
+     mediaserverd on this port (see media/README.md). */
+  var wa = document.getElementById("wa-state");
+  var actx = null;
+
+  function waLog(text, bad) {
+    wa.textContent = text;
+    wa.className = bad ? "bad" : "";
+  }
+
+  function context() {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === "suspended") actx.resume();
+    return actx;
+  }
+
+  async function waPlay(url, label) {
+    try {
+      var ctx = context();
+      waLog(label + ": fetching " + url);
+      var response = await fetch(url);
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      var bytes = await response.arrayBuffer();
+      waLog(label + ": " + bytes.byteLength + " bytes, decoding (context " + ctx.state + ")");
+      var buffer = await new Promise(function (resolve, reject) {
+        ctx.decodeAudioData(bytes, resolve, reject);
+      });
+      waLog(label + ": decoded " + buffer.duration.toFixed(2) + " s, " +
+        buffer.numberOfChannels + " ch, " + buffer.sampleRate + " Hz; playing");
+      var source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(ctx.destination);
+      source.onended = function () { waLog(label + ": playback ended"); };
+      source.start();
+    } catch (e) {
+      waLog(label + ": FAILED " + (e && e.message ? e.message : e), true);
+    }
+  }
+
+  document.getElementById("wa-wav").addEventListener("click", function () {
+    waPlay("music/00-speaker-test.wav", "WAV");
+  });
+  document.getElementById("wa-aac").addEventListener("click", function () {
+    waPlay("music/01-true-feelings.m4a", "AAC");
+  });
+  document.getElementById("wa-mp3").addEventListener("click", function () {
+    waPlay("music/01-true-feelings.mp3", "MP3");
+  });
+  document.getElementById("wa-tone").addEventListener("click", function () {
+    try {
+      var ctx = context();
+      var oscillator = ctx.createOscillator();
+      var gain = ctx.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.value = 440;
+      gain.gain.value = 0.2;
+      oscillator.connect(gain);
+      gain.connect(ctx.destination);
+      oscillator.start();
+      setTimeout(function () { oscillator.stop(); }, 1500);
+      waLog("440 Hz: started (context " + ctx.state + ", sample rate " + ctx.sampleRate + " Hz)");
+    } catch (e) {
+      waLog("440 Hz: FAILED " + (e && e.message ? e.message : e), true);
+    }
+  });
 })();
 </script>
 </html>
