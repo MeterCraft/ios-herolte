@@ -34,6 +34,9 @@ This fork is based on the upstream `herolte` branch. On top of it:
   support it.
 - **Measured evidence** — first Linux-built boot, boot log with no panics, and
   Wi-Fi throughput (11.7 Mbit/s over LAN), recorded in `HEROLTE_PROGRESS.md`.
+  `tools/herolte-collect-twrp.py` pulls the kernel ring, `installer.log`, the
+  crash reports and the installed drop binaries from TWRP (read-only, over
+  adb), so the next failure has evidence instead of a screenshot.
 - **One-flash TWRP ZIP** — `tools/build-twrp-zip.py` packs the root, BOOT,
   drop zone and on-device installer, verifies every write on the phone and
   reboots to iOS. It is built locally from your own artifacts (Apple-derived
@@ -41,7 +44,13 @@ This fork is based on the upstream `herolte` branch. On top of it:
 - **Working test media** — 48 kHz AAC-LC with `+faststart`, MP3 and PCM WAV
   fallbacks, baseline JPEGs with thumbnails, and a Range-capable HTTP server
   (`tools/serve_media.py`), because iOS Safari refuses `<audio>` without
-  `206 Partial Content` and crashes on progressive JPEGs opened raw.
+  `206 Partial Content` and crashes on progressive JPEGs opened raw. The
+  gallery and the audio player are separate pages (`media/index.html`,
+  `media/audio.html`): the device showed a loaded gallery with silent audio
+  and photos that would not open, and `mediaserverd` crashes on this port, so
+  the gallery no longer creates an audio element and opens photos in an
+  in-page overlay with the 700 px image that already renders. `media/diag.html`
+  runs the Range, decode and `canPlayType` checks on the phone itself.
 - **On-device IPA installer** — a root daemon on `127.0.0.1:8081`: upload an
   `.ipa` from Safari on the phone, it is unpacked and registered in
   `/Applications` without a PC. Plain arm64, non-FairPlay apps only; not
@@ -52,7 +61,7 @@ This fork is based on the upstream `herolte` branch. On top of it:
 The upstream repository has issues disabled; fixes and questions can go through
 a pull request or this fork's issues.
 
-**Status, 2026-12-08:** Apple's XNU kernel boots on a flat Galaxy S7 and runs the
+**Status, 2026-12-09:** Apple's XNU kernel boots on a flat Galaxy S7 and runs the
 unmodified **iPhone X iOS 16.7.16 userland** to the home screen with **GPU
 acceleration**, **Wi-Fi**, **Bluetooth**, **sound** and the **front camera**:
 CoreAnimation renders on the Mali-T880 through OpenGL ES (Mesa Panfrost under

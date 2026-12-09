@@ -931,3 +931,55 @@ Fixes in `tools/build-drop.py` and `installer/hero-autorun.c`:
 The lesson for every future drop change: the install boot is racy by design
 (the kernel cannot wait for SpringBoard), so never let `autorun` depend on a
 file written after it.
+
+### 2026-12-09: the combined media page, the silent installer, and the missing evidence
+
+Device report from the boot above: the test page loaded once and showed the
+photo thumbnails, but no track played, tapping a photo did not open it, and
+`http://127.0.0.1:8081/` never answered. The iOS side was again unreachable
+from the PC (adb exists only in TWRP), so this entry separates what was
+measured from what was changed and not yet re-verified.
+
+**Media.** The old `media/index.html` put four `<audio>` elements on the same
+page as the gallery and navigated to `viewer.html?p=...` (or the raw `.jpg`)
+for a photo. On this port `mediaserverd` crashes (`no EAGLContext given`) on
+every boot, so an audio element can take the page down before the photo tap is
+handled, and a document navigation plus a 1400 px decode was the other path
+that failed. The page now:
+
+- has **no** `<audio>` element; audio lives in `media/audio.html`, one player,
+  one track, with the PCM WAV first and `MediaError.code` printed on screen;
+- opens a photo in an in-page overlay and loads `photos/thumbs/*.jpg` (700 px),
+  the exact size that already renders in the grid; the 1400 px file is only
+  requested by the explicit "full size"/zoom action;
+- has `media/diag.html`, which reports the user agent, `Range: bytes=0-1`
+  fetches for each format, thumbnail and full-size decode, and `canPlayType`
+  for `audio/mp4`, `audio/mpeg`, `audio/wav` and `audio/x-wav`. That page is
+  the fastest way to tell a missing decoder from a dead audio server.
+
+**Installer.** `hero-autorun` was sending the child's stdout/stderr to
+`/dev/null`. dyld writes `Library not loaded: ...` there and the wrapper
+`_exit(127)`ed, so a load failure looked exactly like "the page does not
+open". It now keeps the child's stderr on `/dev/console`, logs the child pid,
+and logs fork/exec errors with `strerror`; `hero-installer` logs its pid, uid
+and `/Applications` writability before binding.
+
+One candidate was ruled out: `hero-installer` links `/usr/lib/libz.1.dylib`,
+which is **not** a file in the staged root (checked with `7z l work/root.img`),
+but the iPhone X `systemos.dmg` dyld shared cache lists
+`/usr/lib/libz.1.dylib` (checked by extracting
+`System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.41.dylddata`),
+so dyld can resolve it. Do not "fix" the link dependency unless the next ring
+log says dyld could not find it.
+
+**Evidence for the next attempt.** `tools/herolte-collect-twrp.py` reads the
+kernel ring, `/private/var/herolte/installer.log`, the crash reports under
+`/private/var/mobile/Library/Logs/CrashReporter`, and hashes the installed
+`autorun`/`hero-run`/`hero-installer` against `work/artifacts/installer/`.
+It only reads, over adb in TWRP; no partition is written. The CI build of the
+new binaries is `mesa-ios` run 48304838455.
+
+Changes in `hero-installer`/`hero-autorun` and the media pages were validated
+on the PC only (HTTP 200/206, JavaScript syntax, `node --check`) and have not
+been re-run on the phone. The next boot must be collected before claiming
+they work.

@@ -7,7 +7,7 @@
 - Keep Apple-derived files out of git: the root image and its parts, `d22ap.adt`, Wi-Fi firmware (`fw.bin`, `nvram.txt`), `network.txt`, logs with SSIDs/serials, and the generated TWRP ZIP. They live under `work/`, which is outside the repository.
 - Test claims separately: a successful build, a verified flash, a boot reaching SpringBoard, and a working feature are four different statements. Write down which one was actually observed.
 
-## Current state (2026-12-08)
+## Current state (2026-12-09)
 
 The `herolte` branch boots the **iPhone X iOS 16.7.16** userland on a flat
 SM-G930F from a **Linux-built** root. Working: home screen, GPU acceleration
@@ -18,11 +18,16 @@ camera, sensors, deep sleep, Metal, vibration, iOS wallpaper gallery
 thumbnails. Start iOS from TWRP (Reboot → System); an iOS-internal reboot can
 leave the touch panel unpowered.
 
-The last confirmed device state in `HEROLTE_PROGRESS.md` is a booted system
-with a working LAN media server, and iSH installed in `/Applications` whose
-LaunchServices registration needed one clean extra boot. The phone was not
-reachable for the 2026-12-08 work, so the media fixes, installer and TWRP ZIP
-below were validated on the PC only; the progress log says so explicitly.
+The phone booted to the home screen again on 2026-12-08 (same drop id, so the
+kernel skipped the one-time install). The on-device IPA installer did **not**
+answer on `127.0.0.1:8081`, and the old combined media page loaded its
+thumbnails but played nothing and would not open a photo. The installer
+diagnostics are now mirrored to `/dev/console` (the ring) because the wrapper
+used to send the child's stderr to `/dev/null`; the gallery no longer creates
+an `<audio>` element and no longer navigates to a JPEG. Neither fix has been
+re-verified on the device yet, and the TWRP ZIP below was last validated on the
+PC plus a TWRP script simulation, not by a full flash (no ext4 `/data` and no
+external SD on this phone). The progress log says so explicitly.
 
 ## Repository structure (the relevant parts)
 
@@ -42,8 +47,9 @@ below were validated on the PC only; the progress log says so explicitly.
 | `tools/build-twrp-zip.py` | builds and verifies the one-flash TWRP ZIP (not shipped in it) |
 | `twrp/update-binary.in` | the phone-side flash script (placeholders filled by the builder) |
 | `installer/` | the on-device IPA installer (`hero-installer`, `hero-autorun`) |
-| `media/` | freely licensed test tracks (48 kHz AAC + MP3 + WAV) and baseline JPEGs |
+| `media/` | freely licensed test tracks (48 kHz AAC + MP3 + WAV) and baseline JPEGs; `index.html` (photos only), `audio.html` (one player), `diag.html` (on-phone self-test) |
 | `tools/serve_media.py` | Range-capable LAN media server (iOS Safari needs 206) |
+| `tools/herolte-collect-twrp.py` | read-only TWRP evidence collector: ring, `installer.log`, crash reports, drop hashes |
 | `apps/` | small example apps built by the `ios-apps` workflow |
 
 ## Media rules
@@ -55,6 +61,11 @@ below were validated on the PC only; the progress log says so explicitly.
 - `media/photos/` must stay **baseline JPEG**, sRGB, stripped of EXIF, at most
   1400 px on the long side; `photos/thumbs/` holds the 700 px gallery versions.
   Progressive JPEGs crashed Safari when opened as a raw image document.
+- Keep the audio and photo paths separate. `index.html` must not contain an
+  `<audio>` element: `mediaserverd` crashes on this port and took the gallery
+  down with it on 2026-12-08. The gallery shows the 700 px image in an overlay
+  and only loads 1400 px on an explicit tap. `diag.html` is the on-phone test;
+  ask for its output before guessing at a decode or Range failure.
 - Serve with `tools/serve-test-media.sh` (`tools/serve_media.py`), not with
   `python3 -m http.server`: the stock server does not answer `Range`, so iOS
   Safari reports every valid track as an error.
@@ -92,6 +103,15 @@ below were validated on the PC only; the progress log says so explicitly.
   encrypted, copies it to `/Applications`, registers it with LaunchServices
   and sets `lsdb3.gone` for the next boot if registration fails.
 - `installer/hero-autorun.c` starts the daemon and then becomes `hero-run`.
+  It must leave the installer's stdout/stderr on `/dev/console`: dyld prints
+  `Library not loaded: ...` there, and the kernel ring is the only log TWRP can
+  read without mounting HFSX. It reports the child pid and every fork/exec
+  failure; a silent `_exit(127)` is not acceptable.
+- The installer's `installer.log` lives on the HFSX root. Read it from TWRP with
+  `tools/herolte-collect-twrp.py`; it also lists
+  `/private/var/mobile/Library/Logs/CrashReporter` and hashes the installed
+  `autorun`, `hero-run` and `hero-installer` against
+  `work/artifacts/installer/`. Do that before changing the installer again.
 - This is **not TrollStore**: there is no AMFI/CoreTrust bypass. The port runs
   with code-signing enforcement off, which is why copying bundles works. App
   Store IPAs are encrypted and cannot run; open-source and self-built apps can.
@@ -111,8 +131,14 @@ below were validated on the PC only; the progress log says so explicitly.
 
 ## Known limitations (do not "fix" by guessing)
 
-- No phone access on 2026-12-08: audio/image/installer changes are not
+- No phone access on 2026-12-08/09: audio/image/installer changes are not
   device-verified. Record a boot log before claiming they work.
+- The on-device installer was silent on 2026-12-08. `libz.1.dylib` is not a
+  file in the root image but **is** in the dyld shared cache (checked in
+  `systemos.dmg`), so the link is valid; the next boot should say whether
+  dyld, `bind`, or something else stopped it.
+- The S7 port cannot decode/play audio reliably while `mediaserverd` crashes;
+  a silent WAV test means the HAL/audio server, not the codec.
 - LaunchServices on this setup sometimes returns `-1` on the install boot; the
   next clean boot rebuilds its database. Do not reboot during that rebuild.
 - TWRP cannot mount HFS+, so the drop zone is the only install path for files
