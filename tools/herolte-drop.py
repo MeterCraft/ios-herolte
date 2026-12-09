@@ -46,6 +46,7 @@ def main():
     ap.add_argument('adb')
     ap.add_argument('items', nargs='*', help='DEST=SRC')
     ap.add_argument('--clear', action='store_true', help='erase the package header')
+    ap.add_argument('--blob', help='write this prebuilt package (tools/build-drop.py) instead of DEST=SRC items')
     args = ap.parse_args()
 
     size = int(adb(args.adb, 'shell', f'blockdev --getsize64 {DEV}').strip())
@@ -54,9 +55,17 @@ def main():
         adb(args.adb, 'shell', f'dd if=/dev/zero of={DEV} bs={BLOCK} seek={first} count=1; sync')
         print('drop zone cleared')
         return
-    if not args.items:
+    if args.blob:
+        blob = open(args.blob, 'rb').read()
+        if len(blob) % BLOCK:
+            ap.error(f'{args.blob} is not a multiple of {BLOCK} bytes')
+        if len(blob) > DROP_BLOCKS * BLOCK:
+            ap.error(f'{args.blob} is larger than the {DROP_BLOCKS * BLOCK} byte drop zone')
+        entries, ident = [], args.blob
+    elif not args.items:
         ap.error('nothing to drop')
-    blob, entries, ident = pack([i.split('=', 1) for i in args.items])
+    else:
+        blob, entries, ident = pack([i.split('=', 1) for i in args.items])
     local = 'herolte-drop.bin'
     open(local, 'wb').write(blob)
     adb(args.adb, 'push', local, '/tmp/drop.bin')

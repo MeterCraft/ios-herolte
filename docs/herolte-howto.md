@@ -250,9 +250,12 @@ import loose files:
 
 `serve_media.py` answers HTTP `Range` requests (206) and keep-alive: Safari
 will not open an `<audio>` element against a server that only sends `200`, and
-the player then shows "error" for a perfectly valid file. The page has an
-`<audio>` player per track and thumbnails that open `viewer.html`, so it
-exercises the same speaker and GPU/display paths. The files can also stay on the phone:
+the player then shows "error" for a perfectly valid file. The pages are split
+on purpose: `index.html` has no `<audio>` element (a crashing `mediaserverd`
+must not take the gallery down) and opens a photo in an in-place overlay with
+the 700 px thumbnail; `audio.html` has one player, the PCM WAV first and the
+`MediaError.code` on screen; `diag.html` reports the Range, decode and
+`canPlayType` results on the phone. The files can also stay on the phone:
 `work/drop-setup.sh` includes `work/media/` when it is symlinked to
 `repo/media/` (the default here), and they land in
 `/private/var/herolte/media/`.

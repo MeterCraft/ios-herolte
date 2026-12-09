@@ -418,6 +418,13 @@ The ZIP also carries the on-device IPA installer: after iOS boots, Safari at
 `/Applications`, with no PC involved. It accepts plain arm64, non-FairPlay
 apps only; App Store IPAs are encrypted and cannot run.
 
+If `8081` does not answer, read the evidence from TWRP before changing
+anything: `python3 repo/tools/herolte-collect-twrp.py` pulls the kernel ring
+(`hero-autorun:` and `hero-installer:` lines, including dyld errors),
+`/private/var/herolte/installer.log`, the crash reports and the hashes of the
+installed drop binaries. The daemon is started by a supervisor in
+`hero-autorun`, so a crash is logged with its signal and retried.
+
 ## 9. First boot and log
 
 ```sh
