@@ -37,6 +37,19 @@ Open-source IPAs and your own Xcode/CI builds work. App Store apps do not.
 The inbox and logs are under `/private/var/herolte/inbox/` and
 `/private/var/herolte/installer.log`.
 
+## If `127.0.0.1:8081` does not answer
+
+`hero-autorun` starts a **supervisor** that keeps the daemon alive: it logs
+every start, the exit status or terminating signal of each attempt, and
+restarts it up to 20 times. `hero-installer`'s stdout and stderr stay on
+`/dev/console` (the persistent kernel ring), because that is the only log TWRP
+can read; dyld writes `Library not loaded: ...` there. All messages are also
+in `installer.log`. From TWRP, `tools/herolte-collect-twrp.py` pulls the ring,
+that log, the crash reports and the hashes of the installed binaries.
+
+A refused connection is therefore not ambiguous any more: the ring says
+whether the fork, the dyld load, `bind`, or the app itself failed.
+
 ## Build
 
 The binaries need the iPhoneOS SDK, so they are built by the existing
